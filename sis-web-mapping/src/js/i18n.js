@@ -9,7 +9,8 @@
  *
  * t(key, params) falls back key → active locale → English → the key itself,
  * so a missing translation can never break the UI. New languages are one JSON
- * file in src/locales/ plus one entry each in AVAILABLE and LOADERS.
+ * file in src/locales/ plus one entry each in AVAILABLE and LOADERS (and in
+ * RTL when it is written right to left).
  *
  * English ships with every page: it is the fallback for missing keys and
  * what renders if another locale cannot be fetched. Every other locale is
@@ -20,6 +21,7 @@
 import en from '../locales/en.json';
 
 const LOADERS = {
+  ar: () => import('../locales/ar.json'),
   es: () => import('../locales/es.json'),
   fr: () => import('../locales/fr.json'),
   pt: () => import('../locales/pt.json'),
@@ -30,6 +32,7 @@ const LOCALES = { en };
 const pending = {};
 
 export const AVAILABLE = [
+  ['ar', 'العربية'],
   ['en', 'English'],
   ['es', 'Español'],
   ['fr', 'Français'],
@@ -37,6 +40,9 @@ export const AVAILABLE = [
   ['ru', 'Русский'],
   ['zh', '中文'],
 ];
+
+// Languages written right to left: the page is mirrored (dir="rtl" on <html>).
+const RTL = ['ar'];
 
 const isKnown = (code) => code === 'en' || Object.prototype.hasOwnProperty.call(LOADERS, code);
 
@@ -53,6 +59,29 @@ export function currentLang() {
   const s = read('sis_lang');
   if (s && isKnown(s)) return s;
   return instanceDefault;
+}
+
+export function isRtl(code = currentLang()) {
+  return RTL.includes(code);
+}
+
+/** Sets lang and dir on <html> for the active language. Each page also does
+ *  this for a right-to-left language in a small inline script before first
+ *  paint; this call covers the instance default arriving with the first API
+ *  response. */
+function applyDirection() {
+  const code = currentLang();
+  const root = document.documentElement;
+  root.lang = code;
+  root.dir = isRtl(code) ? 'rtl' : 'ltr';
+  if (isRtl(code) && !document.getElementById('font-rtl')) {
+    // Arabic letterforms: none of the interface's webfonts carries them.
+    const link = document.createElement('link');
+    link.id = 'font-rtl';
+    link.rel = 'stylesheet';
+    link.href = 'https://fonts.googleapis.com/css2?family=Noto+Sans+Arabic:wght@400;600;700&display=swap';
+    document.head.appendChild(link);
+  }
 }
 
 function load(code) {
@@ -83,6 +112,7 @@ export function setInstanceDefault(code) {
     instanceDefault = code;
     try { localStorage.setItem('sis_lang_default', code); } catch (e) { /* private mode */ }
   }
+  applyDirection();
   return i18nReady();
 }
 
@@ -103,4 +133,5 @@ export function t(key, params) {
 }
 
 // Started at import so the download overlaps the page's first API call.
+applyDirection();
 i18nReady();

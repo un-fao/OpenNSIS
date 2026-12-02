@@ -7592,7 +7592,7 @@ async def health_check():
 # never parses Markdown and never receives unsanitised HTML.
 
 SITE_MEDIA_DIR = os.getenv("SITE_MEDIA_DIR", "/srv/site-media")
-SITE_LANGS = ("en", "es", "fr", "pt", "ru", "zh")
+SITE_LANGS = ("ar", "en", "es", "fr", "pt", "ru", "zh")
 SITE_CONTENT_MAX = 200_000          # serialised draft size cap (bytes)
 SITE_MEDIA_MAX = 8 * 1024 * 1024    # upload cap
 SITE_MEDIA_MAX_DIM = 2600           # px, longest side after re-encode

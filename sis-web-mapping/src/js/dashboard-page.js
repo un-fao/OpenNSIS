@@ -48,11 +48,11 @@ function renderDashboardCards(tt) {
     if (!grid) return;
     const fmt = (n) => Number(n || 0).toLocaleString();
     const cards = [
-      { label: 'Projects', value: fmt(tt.project_count), accent: 'c' },
-      { label: 'Profiles', value: fmt(tt.profile_count), accent: 'a' },
-      { label: 'Properties', value: fmt(tt.property_count), accent: 'd' },
-      { label: 'Measurements', value: fmt(tt.observation_count), accent: 'b' },
-      { label: 'Rasters', value: fmt(tt.raster_count), accent: 'c' },
+      { label: t('a.dash.cardProjects'), value: fmt(tt.project_count), accent: 'c' },
+      { label: t('a.dash.cardProfiles'), value: fmt(tt.profile_count), accent: 'a' },
+      { label: t('a.dash.cardProperties'), value: fmt(tt.property_count), accent: 'd' },
+      { label: t('a.dash.cardMeasurements'), value: fmt(tt.observation_count), accent: 'b' },
+      { label: t('a.dash.cardRasters'), value: fmt(tt.raster_count), accent: 'c' },
     ];
     grid.innerHTML = cards.map(c => `
       <div class="stat-card stat-card-${c.accent}">

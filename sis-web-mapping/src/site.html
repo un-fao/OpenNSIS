@@ -13,6 +13,11 @@
         }
         document.documentElement.dataset.theme = _t;
       } catch (e) { document.documentElement.dataset.theme = 'light'; }
+      // Right-to-left language: mirror the page before first paint too.
+      try {
+        var _l = localStorage.getItem('sis_lang') || localStorage.getItem('sis_lang_default');
+        if (_l === 'ar') { document.documentElement.lang = 'ar'; document.documentElement.dir = 'rtl'; }
+      } catch (e) { /* private mode */ }
     </script>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>

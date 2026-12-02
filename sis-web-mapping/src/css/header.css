@@ -196,3 +196,40 @@ a.nav-link:hover { color: var(--color-primary); border-bottom-color: var(--color
     .site-header-inner { flex-wrap: wrap; padding: 8px 14px; gap: 8px; }
     .site-nav { gap: 10px; font-size: 14px; order: 3; flex: 1 1 100%; padding-bottom: 6px; }
 }
+
+
+/* ==========================================================================
+   Right-to-left languages (Arabic). i18n.js sets lang and dir on <html>; the
+   browser then mirrors text flow, flex and grid rows and table columns by
+   itself. The rules below, here and in the other stylesheets, mirror only
+   what was placed with a physical left or right.
+   ========================================================================== */
+html[lang="ar"] {
+    --font-sans: "Noto Sans Arabic", "Source Sans 3", "Segoe UI", Tahoma, Arial, sans-serif;
+    --font-display: "Noto Sans Arabic", "Bricolage Grotesque", "Segoe UI", Tahoma, Arial, sans-serif;
+}
+/* Letter-spacing pulls joined Arabic letters apart. */
+html[lang="ar"] * { letter-spacing: 0 !important; }
+/* Latin-script values inside Arabic text keep their own reading order:
+   codes, addresses, file names, numbers with units. */
+html[dir="rtl"] code, html[dir="rtl"] pre, html[dir="rtl"] .mono,
+html[dir="rtl"] input[type="url"], html[dir="rtl"] input[type="email"],
+html[dir="rtl"] input[type="number"], html[dir="rtl"] input[type="password"] {
+    direction: ltr; unicode-bidi: isolate;
+}
+html[dir="rtl"] input[type="url"], html[dir="rtl"] input[type="email"],
+html[dir="rtl"] input[type="number"], html[dir="rtl"] input[type="password"] { text-align: right; }
+
+html[dir="rtl"] .hdr-glyph .lang-code { margin-left: 0; margin-right: 4px; }
+html[dir="rtl"] #lang-menu { right: auto; left: 0; }
+
+/* Graphics keep their own geometry: SVG text anchors, canvas text, the map's
+   scale bar ("20 km"). */
+html[dir="rtl"] svg, html[dir="rtl"] canvas, html[dir="rtl"] .ol-scale-line { direction: ltr; }
+
+/* Data values are mostly numbers and Latin codes. Each value takes its own
+   direction from its first letter, so "-24.8", "<LOD" or "0-30 cm" keep their
+   order inside Arabic pages, and stays aligned with the Arabic around it. */
+html[dir="rtl"] td, html[dir="rtl"] dd, html[dir="rtl"] input, html[dir="rtl"] textarea,
+html[dir="rtl"] select { unicode-bidi: plaintext; }
+:where(html[dir="rtl"]) td, :where(html[dir="rtl"]) dd { text-align: right; }

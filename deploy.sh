@@ -7,7 +7,7 @@ set -euo pipefail
 # deploy without editing it; the defaults preserve local-dev behaviour.
 PROJECT_DIR="${PROJECT_DIR:-/home/carva014/Work/Code/FAO/OpenNSIS}"   # << or export PROJECT_DIR=…
 COUNTRY="${COUNTRY:-BT}"                                # ISO 3166-1 alpha-2; full name and centroid are looked up from soil_data.country
-LANGUAGE="${LANGUAGE:-en}"                              # default UI language for this instance (en, es)
+LANGUAGE="${LANGUAGE:-en}"                              # default UI language for this instance (ar, en, es, fr, pt, ru, zh)
 ORG_LOGO_URL="${ORG_LOGO_URL:-https://tse4.mm.bing.net/th/id/OIP.hV37F63PxOkqMwTAlCNnvQAAAA?r=0&pid=Api}"
 
 cd "$PROJECT_DIR"

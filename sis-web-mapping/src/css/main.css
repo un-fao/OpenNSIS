@@ -1953,3 +1953,15 @@ h1, h2, h3, h4, h5 { font-family: var(--font-display); letter-spacing: -0.01em; 
 .pd-g-val span:first-child { position: relative; z-index: 1; }
 /* Profile code: top centre, bigger. */
 .pd-report-code { text-align: center; font-size: 1.7em; margin-bottom: 2px; }
+
+
+/* ---- Right-to-left languages (Arabic): what was placed with a physical
+   left or right. See header.css for the general rules. ---- */
+html[dir="rtl"] .observations-table th { text-align: right; }
+html[dir="rtl"] .spc-foot { text-align: left; }
+html[dir="rtl"] .spc-val { margin-left: 0; margin-right: auto; }
+html[dir="rtl"] .pd-prof-date { float: left; }
+/* Layer titles and depth labels come from the data and are usually Latin
+   ("Clay texture fraction (%)", "0–30 cm · MEAN"): they keep their own order. */
+html[dir="rtl"] .layer-item label,
+html[dir="rtl"] .family-name { unicode-bidi: plaintext; text-align: right; }

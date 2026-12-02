@@ -5,6 +5,18 @@ first. Entries describe what changed for people using or administering an
 instance; implementation detail stays in the git history. Dates are the day
 the change landed on `main`.
 
+## December 2026
+
+### 2026-12-02 — Arabic
+The interface is now available in **Arabic**, as a seventh language next to
+English, Spanish, French, Portuguese, Russian and Chinese: the public
+website, the map viewer and the Admin Panel. With Arabic the pages are
+mirrored, right to left; codes, addresses, numbers and the map itself keep
+their own direction. Arabic can be the default of an instance
+(Administration → Settings → Language) and is in every visitor's language
+menu. The content an instance writes itself (website pages, news, layer
+titles, data) is shown as entered and is not translated.
+
 ## November 2026
 
 ### 2026-11-28 — Statistics page counts published data only

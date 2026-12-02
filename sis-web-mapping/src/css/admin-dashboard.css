@@ -1603,3 +1603,22 @@ input:checked + .toggle-slider:before {
     #pdb-report .rp-bar { display: none !important; }
     #pdb-report .rp-page { width: auto; max-width: none; margin: 0; padding: 0; box-shadow: none; }
 }
+
+
+/* ---- Right-to-left languages (Arabic): what was placed with a physical
+   left or right. See header.css for the general rules. ---- */
+html[dir="rtl"] .admin-table th,
+html[dir="rtl"] .pdb-mini th,
+html[dir="rtl"] .rp-table th,
+html[dir="rtl"] .pdb-colpick-menu,
+html[dir="rtl"] .pdb-colpick-all { text-align: right; }
+html[dir="rtl"] .pdb-colpick-menu { right: auto; left: 0; }
+html[dir="rtl"] .pdb-field > div { unicode-bidi: plaintext; text-align: right; }
+/* first / previous / next / last point the other way */
+html[dir="rtl"] .pdb-nav [data-nav] { transform: scaleX(-1); }
+/* the frozen first column of the horizons table is the rightmost one */
+html[dir="rtl"] .pdb-hz-table th:first-child,
+html[dir="rtl"] .pdb-hz-table td:first-child { left: auto; right: 0; }
+/* profile report */
+html[dir="rtl"] .rp-id th { text-align: right; padding: 2.5px 0 2.5px 12px; }
+html[dir="rtl"] .rp-dl dd { text-align: left; }
