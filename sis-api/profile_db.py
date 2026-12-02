@@ -203,13 +203,23 @@ def _choice(v, name, allowed, nullable=True):
 
 # ==================== Reading ====================
 
-def _plot_filter(project_id: Optional[str], q: Optional[str]):
-    """WHERE fragment (alias pl) + params for the project / code filters."""
+def _plot_filter(project_id: Optional[str], q: Optional[str],
+                 country_id: Optional[str] = None):
+    """WHERE fragment (alias pl) + params for the project / code filters.
+
+    A project is identified by country and code: the same code can exist
+    under two countries, so `country_id` narrows the filter when given."""
     conds, params = [], []
     if project_id:
-        conds.append("""EXISTS (SELECT 1 FROM soil_data.project_site ps
-                                WHERE ps.site_id = pl.site_id AND ps.project_id = %s)""")
-        params.append(project_id)
+        if country_id:
+            conds.append("""EXISTS (SELECT 1 FROM soil_data.project_site ps
+                                    WHERE ps.site_id = pl.site_id AND ps.project_id = %s
+                                      AND ps.country_id = %s)""")
+            params += [project_id, country_id]
+        else:
+            conds.append("""EXISTS (SELECT 1 FROM soil_data.project_site ps
+                                    WHERE ps.site_id = pl.site_id AND ps.project_id = %s)""")
+            params.append(project_id)
     if q and q.strip():
         like = q.strip().replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
         conds.append("pl.plot_code ILIKE %s")
@@ -232,7 +242,7 @@ async def pdb_meta(current_user: dict = Depends(get_current_user)):
         with conn.cursor(cursor_factory=RealDictCursor) as cur:
             can_edit = user_can_edit(cur, current_user)
             cur.execute("""
-                SELECT p.project_id, p.name,
+                SELECT p.country_id, p.project_id, p.name,
                        (SELECT count(*) FROM soil_data.project_site ps
                           JOIN soil_data.plot pl ON pl.site_id = ps.site_id
                          WHERE ps.country_id = p.country_id
@@ -293,6 +303,7 @@ async def pdb_meta(current_user: dict = Depends(get_current_user)):
 
 @router.get("/plots")
 async def pdb_plots(project_id: Optional[str] = None, q: Optional[str] = None,
+                    country_id: Optional[str] = None,
                     limit: int = 50, offset: int = 0,
                     sort: str = "plot_code", dir: str = "asc",
                     current_user: dict = Depends(get_current_user)):
@@ -300,7 +311,7 @@ async def pdb_plots(project_id: Optional[str] = None, q: Optional[str] = None,
     descriptive results recorded at plot, surface and profile level."""
     limit = max(1, min(int(limit), 500))
     offset = max(0, int(offset))
-    where, params = _plot_filter(project_id, q)
+    where, params = _plot_filter(project_id, q, country_id)
     with get_db() as conn:
         with conn.cursor(cursor_factory=RealDictCursor) as cur:
             cur.execute(f"""
@@ -364,13 +375,14 @@ async def pdb_plots(project_id: Optional[str] = None, q: Optional[str] = None,
 
 @router.get("/elements")
 async def pdb_elements(project_id: Optional[str] = None, q: Optional[str] = None,
+                       country_id: Optional[str] = None,
                        limit: int = 50, offset: int = 0,
                        current_user: dict = Depends(get_current_user)):
     """One row per horizon / layer with its analytical values (one column per
     numeric observation in use) and its descriptive results."""
     limit = max(1, min(int(limit), 500))
     offset = max(0, int(offset))
-    where, params = _plot_filter(project_id, q)
+    where, params = _plot_filter(project_id, q, country_id)
     with get_db() as conn:
         with conn.cursor(cursor_factory=RealDictCursor) as cur:
             cur.execute(f"""
@@ -518,6 +530,7 @@ def _load_record(cur, plot_id: int) -> Optional[dict]:
 
 @router.get("/record")
 async def pdb_record_at(project_id: Optional[str] = None, q: Optional[str] = None,
+                        country_id: Optional[str] = None,
                         sort: str = "plot_code", dir: str = "asc", offset: int = 0,
                         plot_id: Optional[int] = None,
                         current_user: dict = Depends(get_current_user)):
@@ -525,7 +538,7 @@ async def pdb_record_at(project_id: Optional[str] = None, q: Optional[str] = Non
     the current selection, with the selection's size. With `plot_id` the
     navigator lands on that profile (its position is worked out here); a
     profile outside the selection is returned on its own."""
-    where, params = _plot_filter(project_id, q)
+    where, params = _plot_filter(project_id, q, country_id)
     with get_db() as conn:
         with conn.cursor(cursor_factory=RealDictCursor) as cur:
             cur.execute(f"SELECT count(*) AS n FROM soil_data.plot pl WHERE {where}", params)
@@ -842,13 +855,20 @@ async def pdb_create_plot(payload: dict, request: Request,
                           current_user: dict = Depends(get_data_editor)):
     """New profile, keyed in by hand: the plot and its (empty) profile."""
     project_id = str((payload or {}).get("project_id") or "").strip()
+    country_id = str((payload or {}).get("country_id") or "").strip()
     values = dict((payload or {}).get("values") or {})
     if not project_id:
         raise HTTPException(status_code=400, detail="Project is required")
     with get_db() as conn:
         with conn.cursor(cursor_factory=RealDictCursor) as cur:
-            cur.execute("SELECT country_id FROM soil_data.project WHERE project_id = %s",
-                        (project_id,))
+            # The same project code can exist under two countries.
+            if country_id:
+                cur.execute("""SELECT country_id FROM soil_data.project
+                               WHERE project_id = %s AND country_id = %s""",
+                            (project_id, country_id))
+            else:
+                cur.execute("SELECT country_id FROM soil_data.project WHERE project_id = %s",
+                            (project_id,))
             proj = cur.fetchone()
             if not proj:
                 raise HTTPException(status_code=404, detail="Project not found")

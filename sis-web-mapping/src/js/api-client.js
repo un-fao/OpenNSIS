@@ -184,7 +184,6 @@ class SISApiClient {
   }
   async pdbMeta() { return this.authenticatedRequest('/api/pdb/meta'); }
   async pdbPlots(params) { return this.authenticatedRequest(`/api/pdb/plots${this._qs(params)}`); }
-  async pdbElements(params) { return this.authenticatedRequest(`/api/pdb/elements${this._qs(params)}`); }
   async pdbRecordAt(params) { return this.authenticatedRequest(`/api/pdb/record${this._qs(params)}`); }
   async pdbRecord(plotId) { return this.authenticatedRequest(`/api/pdb/plots/${plotId}`); }
   async pdbSave(changes) {
@@ -192,9 +191,9 @@ class SISApiClient {
       method: 'POST', body: JSON.stringify({ changes })
     });
   }
-  async pdbCreatePlot(projectId, values) {
+  async pdbCreatePlot(projectId, values, countryId) {
     return this.authenticatedRequest('/api/pdb/plots', {
-      method: 'POST', body: JSON.stringify({ project_id: projectId, values })
+      method: 'POST', body: JSON.stringify({ project_id: projectId, country_id: countryId || undefined, values })
     });
   }
   async pdbDeletePlot(plotId) {

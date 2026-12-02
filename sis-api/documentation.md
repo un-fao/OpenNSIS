@@ -406,12 +406,12 @@ writing needs an administrator or an account with `can_edit_data`
 | Method | Path                                   | Auth      | Description                                   |
 | ------ | -------------------------------------- | --------- | ---------------------------------------------- |
 | GET    | `/api/pdb/meta`                        | JWT       | Projects, code lists (descriptive properties with categories per level, numeric observations), whether the user may edit |
-| GET    | `/api/pdb/plots?project_id=&q=&limit=&offset=&sort=&dir=` | JWT | One row per profile, with site / surface / profile description |
-| GET    | `/api/pdb/elements?project_id=&q=&limit=&offset=` | JWT | One row per horizon, with analytical values and description |
+| GET    | `/api/pdb/plots?project_id=&country_id=&q=&limit=&offset=&sort=&dir=` | JWT | One row per profile, with site / surface / profile description |
+| GET    | `/api/pdb/elements?project_id=&country_id=&q=&limit=&offset=` | JWT | One row per horizon, with analytical values and description |
 | GET    | `/api/pdb/record?…&offset=` or `&plot_id=` | JWT   | The profile at a position of the selection (form navigator) |
 | GET    | `/api/pdb/plots/{plot_id}`             | JWT       | One profile in full                            |
 | POST   | `/api/pdb/save`                        | editor    | A list of changes (`plot`, `element`, `specimen`, `desc`, `num`) applied in one transaction |
-| POST   | `/api/pdb/plots`                       | editor    | New profile in a project                       |
+| POST   | `/api/pdb/plots`                       | editor    | New profile in a project (`project_id`, and `country_id` when the code exists under two countries) |
 | DELETE | `/api/pdb/plots/{plot_id}`             | JWT-admin | Delete a profile with everything under it      |
 | POST   | `/api/pdb/plots/{plot_id}/elements`    | editor    | Add a horizon / layer                          |
 | DELETE | `/api/pdb/elements/{element_id}`       | editor    | Delete a horizon / layer                       |

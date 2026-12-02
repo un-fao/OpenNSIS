@@ -7,6 +7,26 @@ the change landed on `main`.
 
 ## December 2026
 
+### 2026-12-02 — Database tab: List and Form, editing section by section
+The **Database** tab is simpler, and harder to change by accident:
+
+- Two views instead of three. The *Horizons* table is gone: the horizons
+  of a profile, with all their analytical results, are in the **Form**
+  view, next to the sketch. The *Profiles* table is now called **List**
+  and only shows the data.
+- Editing happens in the Form, **one section at a time**: General,
+  Photographs, Site description, Soil surface and Horizons each have their
+  own **Edit** button. The section being edited is framed, its Edit button
+  gives way to **Cancel** and **Save**, and the other sections cannot be
+  opened until it is saved or cancelled. Nothing is written before Save,
+  photographs included: new pictures, captions and removals wait with the
+  rest. Adding or deleting a whole horizon is the exception: it is done at
+  once, after a confirmation for a deletion.
+- Projects are chosen with **pills** (one per project, with its number of
+  profiles, and *All projects*) instead of a drop-down list, and the
+  search by profile code has its own labelled row. Two projects with the
+  same code under different countries are now told apart.
+
 ### 2026-12-02 — Arabic
 The interface is now available in **Arabic**, as a seventh language next to
 English, Spanish, French, Portuguese, Russian and Chinese: the public

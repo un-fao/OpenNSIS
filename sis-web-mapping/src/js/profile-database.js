@@ -3,16 +3,17 @@
  * database: plots / profiles, horizons, analytical values and the field
  * description (FAO Guidelines for Soil Description code lists).
  *
- * Three views over one selection (project + profile-code search):
- *   Profiles  one row per profile, with the site description
- *   Horizons  one row per horizon, with analytical and descriptive columns
- *   Form      one profile at a time, with photographs, a location map, a
- *             to-scale profile sketch and the report (print / save as PDF)
+ * Two views over one selection (project pills + profile-code search):
+ *   List      one row per profile, with the site description; read only
+ *   Form      one profile at a time, with its horizons and their analytical
+ *             results, photographs, a location map, a to-scale profile
+ *             sketch and the report (print / save as PDF)
  *
  * Editing needs Edit mode and the permission to edit (administrators, or an
  * account an administrator marked as data editor). Nothing is written while
- * typing: edits are collected, in the tables and in the form alike, and go to
- * the database together when Save is pressed; Cancel drops them.
+ * typing: edits are made in the Form view only (the List is for browsing),
+ * collected, and go to the database together when Save is pressed; Cancel
+ * drops them.
  */
 import api from './api-client.js';
 import { t } from './i18n.js';
@@ -29,14 +30,15 @@ const e = (s) => String(s ?? '').replace(/[&<>"']/g,
   (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 const S = {
-  view: 'plots',          // plots | elements | form
+  view: 'plots',          // plots (the List view) | form
   project: '',
   q: '',
   sort: 'plot_code',
   dir: 'asc',
   page: 0,
   pageSize: 50,
-  edit: false,
+  editSec: null,          // form: the one section being edited (general | photos | site | surface | horizons)
+  photo: { captions: new Map(), deletes: new Set(), uploads: [] },   // photographs: changes waiting for Save
   rows: [],
   total: 0,
   data: null,             // last table response (column sets)
@@ -49,7 +51,6 @@ const S = {
   extra: new Set(),       // form, edit mode: empty properties the user asked to fill in
   extraObs: new Set(),    // form, edit mode: analytical columns added but still empty
   colMenu: null,          // which table's column chooser is open
-  changed: new Set(),     // tables: "<row id>:<column key>" of cells edited but not saved
 };
 let M = null;             // meta + indexes
 let mounted = false;
@@ -183,12 +184,27 @@ function status(msg, kind) {
 }
 
 const canEdit = () => !!(M && M.can_edit);
-const editing = () => canEdit() && S.edit;
-const dirty = () => S.pending.size > 0;
+// Editing happens in the Form view, one section at a time; the List is for
+// browsing. editing() = some section is being edited, editing('site') = that one.
+const editing = (sec) => canEdit() && S.view === 'form' && (sec ? S.editSec === sec : !!S.editSec);
+// The section a descriptive property belongs to, by its level.
+const LEVEL_SEC = { plot: 'site', surface: 'surface', profile: 'surface', element: 'horizons' };
+const photoDirty = () => S.photo.captions.size + S.photo.deletes.size + S.photo.uploads.length > 0;
+const dirty = () => S.pending.size > 0 || photoDirty();
+function clearPhotoOps() {
+  S.photo.uploads.forEach((u) => URL.revokeObjectURL(u.url));
+  S.photo.captions.clear(); S.photo.deletes.clear(); S.photo.uploads = [];
+}
+// Leaves edit mode and forgets what was not saved.
+function endEdit() {
+  S.pending.clear();
+  clearPhotoOps();
+  S.editSec = null;
+}
 
 // ---- show / hide columns (remembered in this browser) ---------------------
 
-const FIXED_COLS = { plots: ['plot_code'], elements: ['plot_code'] };
+const FIXED_COLS = { plots: ['plot_code'] };
 const hiddenSets = {};
 function hiddenCols(table) {
   if (!hiddenSets[table]) {
@@ -227,11 +243,10 @@ function keepMenuScroll(render) {
   if (after) after.scrollTop = top;
 }
 
+// Asked before anything that moves away from the record on screen.
 function leaveGuard() {
-  if (!dirty()) return true;
-  if (!confirm(t('a.db.discardConfirm'))) return false;
-  S.pending.clear();
-  S.changed.clear();
+  if (dirty() && !confirm(t('a.db.discardConfirm'))) return false;
+  endEdit();
   return true;
 }
 
@@ -253,40 +268,48 @@ function queueChange(ch) {
 
 // ---- shell ----------------------------------------------------------------
 
+// A project is a country and a code: the same code can exist under two
+// countries, so the filter carries both ("TN|SOILFER"); '' means all projects.
+const pkey = (p) => `${p.country_id || ''}|${p.project_id}`;
+function projectParams() {
+  if (!S.project) return {};
+  const i = S.project.indexOf('|');
+  return { country_id: S.project.slice(0, i), project_id: S.project.slice(i + 1) };
+}
+
+// The project filter: one pill per project, "All projects" first.
+function projectPills() {
+  const pill = (id, label) => `<button type="button" class="raster-kw-pill${S.project === id ? ' on' : ''}"
+      data-project="${e(id)}" aria-pressed="${S.project === id}">${e(label)}</button>`;
+  return `<span class="raster-kw-lbl">${t('a.db.project')}:</span>`
+    + pill('', t('a.db.allProjects'))
+    + M.projects.map((p) => pill(pkey(p), `${p.name || p.project_id} (${p.profiles})`)).join('');
+}
+
 function shell() {
-  const opts = M.projects.map((p) =>
-    `<option value="${e(p.project_id)}">${e(p.name || p.project_id)} (${p.profiles})</option>`).join('');
   return `
     <div class="admin-section pdb">
       <h3 class="admin-section-title">${t('a.db.title')}</h3>
       <p class="pdb-intro">${t('a.db.intro')}</p>
-      <div class="pdb-toolbar">
-        <select id="pdb-project" title="${t('a.db.project')}">
-          <option value="">${t('a.db.allProjects')}</option>${opts}
-        </select>
+      <div class="pdb-projects" id="pdb-projects" role="group" aria-label="${t('a.db.project')}">${projectPills()}</div>
+      <div class="pdb-filter">
+        <label class="raster-kw-lbl" for="pdb-q">${t('a.sp.profiles')}:</label>
         <input type="search" id="pdb-q" placeholder="${t('a.db.search')}" autocomplete="off">
+      </div>
+      <div class="pdb-toolbar">
+        <span></span>
         <div class="pdb-views" role="tablist">
-          <button type="button" data-view="plots">${t('a.db.viewProfiles')}</button>
-          <button type="button" data-view="elements">${t('a.db.viewHorizons')}</button>
+          <button type="button" data-view="plots">${t('a.db.viewList')}</button>
           <button type="button" data-view="form">${t('a.db.viewForm')}</button>
         </div>
-        <span class="pdb-spacer"></span>
-        ${canEdit() ? `
-          <div class="pdb-mode" role="group" aria-label="${t('a.db.editMode')}" title="${t('a.db.editTip')}">
-            <button type="button" data-mode="view">${t('a.db.modeView')}</button>
-            <button type="button" data-mode="edit">${t('a.edit')}</button>
-          </div>
-          <button type="button" class="btn btn-sm" id="pdb-new" style="display:none;">${t('a.db.newProfile')}</button>`
-        : `<span class="pdb-readonly" title="${t('a.db.readOnlyTip')}">${t('a.db.readOnly')}</span>`}
+        <div class="pdb-toolbar-end">
+        ${canEdit()
+          ? `<button type="button" class="btn btn-sm" id="pdb-new" style="display:none;">${t('a.db.newProfile')}</button>`
+          : `<span class="pdb-readonly" title="${t('a.db.readOnlyTip')}">${t('a.db.readOnly')}</span>`}
+        </div>
       </div>
       <div id="pdb-status" class="pdb-status"></div>
       <div id="pdb-body"></div>
-      <div id="pdb-savebar" class="pdb-savebar" hidden>
-        <span id="pdb-savebar-n"></span>
-        <span class="pdb-spacer"></span>
-        <button type="button" class="btn btn-sm" id="pdb-cancel">${t('a.cancel')}</button>
-        <button type="button" class="btn btn-sm btn-primary" id="pdb-save">${t('a.save')}</button>
-      </div>
       <datalist id="pdb-obs-list">${M.observations.map((o) => `<option value="${e(obsFull(o))}"></option>`).join('')}</datalist>
     </div>`;
 }
@@ -294,10 +317,10 @@ function shell() {
 function syncToolbar() {
   document.querySelectorAll('.pdb-views button').forEach((b) =>
     b.classList.toggle('active', b.dataset.view === S.view));
-  document.querySelectorAll('.pdb-mode button').forEach((b) =>
-    b.classList.toggle('active', (b.dataset.mode === 'edit') === editing()));
-  const nw = document.getElementById('pdb-new');
-  if (nw) nw.style.display = editing() ? '' : 'none';
+  // Editing belongs to the Form view; the List only shows the data.
+  document.querySelectorAll('#pdb-new, .pdb-readonly').forEach((x) => { x.style.display = S.view === 'form' ? '' : 'none'; });
+  const pills = document.getElementById('pdb-projects');
+  if (pills) pills.innerHTML = projectPills();
   const root = document.querySelector('.pdb');
   if (root) root.classList.toggle('pdb-editing', editing());
   markDirty();
@@ -354,42 +377,6 @@ function plotColumns() {
   return cols;
 }
 
-function elementColumns() {
-  const elc = (field) => (r, v) => ({ kind: 'element', element_id: r.element_id, values: { [field]: v } });
-  const spc = (field) => (r, v) => ({ kind: 'specimen', element_id: r.element_id, values: { [field]: v } });
-  const cols = [
-    { key: 'plot_code', label: t('a.db.code'), cls: 'pdb-strong', get: (r) => r.plot_code },
-    { key: 'horizon', label: t('a.db.horizon'), kind: 'text', get: (r) => r.horizon, change: elc('horizon') },
-    { key: 'upper_depth', label: t('a.db.upper'), kind: 'num', num: true, wrap: true, get: (r) => r.upper_depth, change: elc('upper_depth') },
-    { key: 'lower_depth', label: t('a.db.lower'), kind: 'num', num: true, wrap: true, get: (r) => r.lower_depth, change: elc('lower_depth') },
-    { key: 'type', label: t('a.db.type'), kind: 'select', options: M.element_types, required: true,
-      get: (r) => r.type, change: elc('type') },
-    { key: 'sample_field_id', label: t('a.db.fieldId'), kind: 'text', get: (r) => r.sample_field_id, change: spc('sample_field_id') },
-    { key: 'sample_lab_id', label: t('a.db.labId'), kind: 'text', get: (r) => r.sample_lab_id, change: spc('sample_lab_id') },
-  ];
-  const nums = ((S.data && S.data.num_columns) || []).filter((id) => M.obs[id])
-    .sort((a, b) => obsLabel(a).localeCompare(obsLabel(b)) || a - b);
-  nums.forEach((id) => {
-    cols.push({
-      key: `n:${id}`, label: obsLabel(id), sub: obsSub(id), kind: 'obs', num: true,
-      get: (r) => (r.num[id] === undefined ? null : r.num[id]), fmt: fmtNum,
-      set: (r, v) => { if (v === null) delete r.num[id]; else r.num[id] = v; },
-      change: (r, v) => ({ kind: 'num', element_id: r.element_id, observation_num_id: id, value: v }),
-    });
-  });
-  ((S.data && S.data.desc_columns) || []).forEach((pid) => {
-    if (!M.prop[pid]) return;
-    cols.push({
-      key: `d:${pid}`, label: propName(pid), kind: 'desc', prop: pid,
-      get: (r) => r.desc[pid] || null, fmt: catShort, tip: catLabel,
-      set: (r, v) => { if (v) r.desc[pid] = v; else delete r.desc[pid]; },
-      change: (r, v) => ({ kind: 'desc', level: 'element', object_id: r.element_id,
-                           property_desc_id: pid, category_desc_id: v }),
-    });
-  });
-  return cols;
-}
-
 let COLS = [];
 
 function cellHtml(row, col) {
@@ -402,13 +389,8 @@ function cellHtml(row, col) {
 async function loadTable() {
   const body = document.getElementById('pdb-body');
   if (!body) return;
-  const params = { project_id: S.project, q: S.q, limit: S.pageSize, offset: S.page * S.pageSize };
-  let data;
-  if (S.view === 'plots') {
-    data = await api.pdbPlots({ ...params, sort: S.sort, dir: S.dir });
-  } else {
-    data = await api.pdbElements(params);
-  }
+  const params = { ...projectParams(), q: S.q, limit: S.pageSize, offset: S.page * S.pageSize };
+  const data = await api.pdbPlots({ ...params, sort: S.sort, dir: S.dir });
   // A filter change can leave the page past the end: step back once.
   if (!data.rows.length && data.total > 0 && S.page > 0) {
     S.page = Math.max(0, Math.ceil(data.total / S.pageSize) - 1);
@@ -417,7 +399,7 @@ async function loadTable() {
   S.data = data;
   S.rows = data.rows;
   S.total = data.total;
-  COLS = S.view === 'plots' ? plotColumns() : elementColumns();
+  COLS = plotColumns();
   renderTable();
 }
 
@@ -427,13 +409,12 @@ function renderTable() {
     body.innerHTML = `<div class="empty-state">${t('a.db.none')}</div>`;
     return;
   }
-  const ed = editing();
   const fixed = FIXED_COLS[S.view];
   const hid = hiddenCols(S.view);
   // [column, its index in COLS]: cells keep the index so editing finds the column.
   const shown = COLS.map((c, j) => [c, j]).filter(([c]) => fixed.includes(c.key) || !hid.has(c.key));
   const head = shown.map(([c]) => {
-    const sortable = S.view === 'plots' && c.sort;
+    const sortable = !!c.sort;
     const arrow = sortable && S.sort === c.sort ? (S.dir === 'asc' ? ' ▲' : ' ▼') : '';
     return `<th class="${c.num ? 'pdb-num' : ''}${sortable ? ' pdb-sortable' : ''}${c.wrap ? ' pdb-th-wrap' : ''}"${sortable ? ` data-sort="${c.sort}"` : ''}>
       ${e(c.label)}${arrow}${c.sub ? `<small>${e(c.sub)}</small>` : ''}</th>`;
@@ -442,7 +423,7 @@ function renderTable() {
       <td class="pdb-open"><button type="button" class="pdb-open-btn" data-i="${i}" title="${t('a.db.openForm')}">
         <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg>
       </button></td>` +
-      shown.map(([c, j]) => `<td data-c="${j}" class="${c.num ? 'pdb-num ' : ''}${c.cls || ''}${ed && c.kind ? ' pdb-editable' : ''}${S.changed.has(`${rowId(r)}:${c.key}`) ? ' pdb-changed' : ''}">${cellHtml(r, c)}</td>`).join('')
+      shown.map(([c, j]) => `<td data-c="${j}" class="${c.num ? 'pdb-num ' : ''}${c.cls || ''}">${cellHtml(r, c)}</td>`).join('')
       + '</tr>').join('');
   const from = S.page * S.pageSize + 1;
   const to = Math.min(S.total, from + S.rows.length - 1);
@@ -463,105 +444,23 @@ function renderTable() {
       <button type="button" class="btn btn-sm" id="pdb-prev" ${S.page === 0 ? 'disabled' : ''}>‹</button>
       <span>${S.page + 1} / ${pages}</span>
       <button type="button" class="btn btn-sm" id="pdb-next" ${S.page >= pages - 1 ? 'disabled' : ''}>›</button>
-      ${ed ? `<span class="pdb-hint">${t('a.db.cellHint')}</span>` : ''}
     </div>`;
   document.getElementById('pdb-prev').addEventListener('click', () => { if (leaveGuard()) { S.page -= 1; refresh(); } });
   document.getElementById('pdb-next').addEventListener('click', () => { if (leaveGuard()) { S.page += 1; refresh(); } });
   markDirty();
 }
 
-// A table row is a plot (Profiles view) or a horizon (Horizons view).
-const rowId = (r) => (S.view === 'plots' ? r.plot_id : r.element_id);
-
-function parseCell(col, raw) {
-  const s = String(raw ?? '').trim();
-  if (col.kind === 'num') {
-    if (s === '') return null;
-    const n = Number(s.replace(',', '.'));
-    if (Number.isNaN(n)) throw new Error(t('a.db.notNumber', { value: s }));
-    return n;
-  }
-  if (col.kind === 'obs') {
-    if (s === '') return null;
-    if (M.censored.includes(s.toUpperCase())) return s.toUpperCase();
-    const n = Number(s.replace(',', '.'));
-    if (Number.isNaN(n)) throw new Error(t('a.db.notNumber', { value: s }));
-    return n;
-  }
-  return s === '' ? null : s;
-}
-
-function startCellEdit(td) {
-  if (td.querySelector('input,select')) return;
-  const row = S.rows[Number(td.parentElement.dataset.i)];
-  const col = COLS[Number(td.dataset.c)];
-  if (!row || !col || !col.kind) return;
-  const cur = col.get(row);
-  let input;
-  if (col.kind === 'select' || col.kind === 'desc') {
-    input = document.createElement('select');
-    const options = col.kind === 'desc'
-      ? M.prop[col.prop].categories.map((c) => [c.id, catLabel(c.id)])
-      : col.options.map((o) => [o, o]);
-    if (!col.required) input.add(new Option('', ''));
-    options.forEach(([val, label]) => input.add(new Option(label, val)));
-    input.value = cur || '';
-  } else {
-    input = document.createElement('input');
-    input.type = col.kind === 'date' ? 'date' : 'text';
-    input.value = cur === null || cur === undefined ? '' : String(cur);
-  }
-  input.className = 'pdb-cell-input';
-  td.innerHTML = '';
-  td.appendChild(input);
-  input.focus();
-  if (input.select) input.select();
-  let done = false;
-  const finish = async (save) => {
-    if (done) return;
-    done = true;
-    let val;
-    try {
-      val = save ? parseCell(col, input.value) : cur;
-    } catch (err) {
-      status(err.message, 'err');
-      td.innerHTML = cellHtml(row, col);
-      return;
-    }
-    const same = (val ?? null) === (cur ?? null)
-      || (typeof val === 'number' && typeof cur === 'number' && Math.abs(val - cur) < 1e-9);
-    if (!save || same) { td.innerHTML = cellHtml(row, col); return; }
-    // Not written yet: the cell shows the new value, marked, until Save.
-    queueChange(col.change(row, val));
-    if (col.set) col.set(row, val); else row[col.key] = val;
-    S.changed.add(`${rowId(row)}:${col.key}`);
-    td.innerHTML = cellHtml(row, col);
-    td.classList.add('pdb-changed');
-    status('');
-    markDirty();
-  };
-  input.addEventListener('keydown', (ev) => {
-    if (ev.key === 'Enter') { ev.preventDefault(); finish(true); }
-    if (ev.key === 'Escape') finish(false);
-  });
-  input.addEventListener('blur', () => finish(true));
-  if (input.tagName === 'SELECT') input.addEventListener('change', () => finish(true));
-}
-
-// ---- form -----------------------------------------------------------------
-
 async function loadForm(where) {
   const prevId = S.record ? S.record.plot_id : null;
   const res = await api.pdbRecordAt({
-    project_id: S.project, q: S.q, sort: S.sort, dir: S.dir,
+    ...projectParams(), q: S.q, sort: S.sort, dir: S.dir,
     offset: where.offset, plot_id: where.plotId,
   });
   S.record = res.record;
   S.formTotal = res.total;
   S.formOffset = res.offset;
   S.pending.clear();
-  S.changed.clear();
-  if (!prevId || !S.record || S.record.plot_id !== prevId) { S.extra.clear(); S.extraObs.clear(); }
+  if (!prevId || !S.record || S.record.plot_id !== prevId) { S.extra.clear(); S.extraObs.clear(); S.editSec = null; clearPhotoOps(); }
   const els = allElements();
   if (!els.some((x) => x.element_id === S.selEl)) S.selEl = els.length ? els[0].element_id : null;
   renderForm();
@@ -578,7 +477,7 @@ function field(label, inner, cls) {
 }
 
 function plotField(name, label, value, type, options) {
-  if (!editing()) {
+  if (!editing('general')) {
     const shown = name === 'longitude' || name === 'latitude' ? fmtCoord(value) : (value ?? '');
     return field(label, `<span class="pdb-value">${e(shown) || '<span class="pdb-empty">–</span>'}</span>`);
   }
@@ -592,7 +491,7 @@ function plotField(name, label, value, type, options) {
 
 function descBlock(level, objectId, values) {
   const props = M.byLevel[level];
-  const ed = editing();
+  const ed = editing(LEVEL_SEC[level]);
   const filled = props.filter((p) => values[p.id]);
   if (!ed) {
     if (!filled.length) return `<div class="pdb-empty">${t('a.db.noDesc')}</div>`;
@@ -662,7 +561,7 @@ function formColumns() {
 }
 
 function horizonsTable() {
-  const ed = editing();
+  const ed = editing('horizons');
   const multi = S.record.profiles.length > 1;
   // One column per analytical observation recorded anywhere in this profile,
   // less the ones switched off in the column chooser.
@@ -744,24 +643,53 @@ function refreshHorizonsTable() {
   });
 }
 
+// Photographs. While the section is edited, nothing is sent: captions,
+// removals and new pictures wait in S.photo until Save.
 function photosBlock() {
-  const ed = editing();
-  const items = S.record.photos.map((p) => `
+  const ed = editing('photos');
+  const kept = S.record.photos.filter((p) => !(ed && S.photo.deletes.has(p.photo_id)));
+  const cap = (p) => (S.photo.captions.has(p.photo_id) ? S.photo.captions.get(p.photo_id) : (p.caption || ''));
+  const items = kept.map((p) => `
     <figure class="pdb-photo" data-photo="${p.photo_id}">
       <img alt="" data-photo-img="${p.photo_id}" data-size="thumb">
-      ${ed ? `<input type="text" class="pdb-caption" data-caption="${p.photo_id}" value="${e(p.caption || '')}" placeholder="${t('a.db.caption')}">
+      ${ed ? `<input type="text" class="pdb-caption" data-caption="${p.photo_id}" value="${e(cap(p))}" placeholder="${t('a.db.caption')}">
               <button type="button" class="pdb-x pdb-photo-del" data-del-photo="${p.photo_id}" title="${t('a.delete')}">×</button>`
            : (p.caption ? `<figcaption>${e(p.caption)}</figcaption>` : '')}
     </figure>`).join('');
+  const queued = ed ? S.photo.uploads.map((u, i) => `
+    <figure class="pdb-photo pdb-photo-new">
+      <img alt="" src="${u.url}">
+      <input type="text" class="pdb-caption" data-new-caption="${i}" value="${e(u.caption)}" placeholder="${t('a.db.caption')}">
+      <button type="button" class="pdb-x pdb-photo-del" data-del-new="${i}" title="${t('a.delete')}">×</button>
+    </figure>`).join('') : '';
   return `
     <div class="pdb-photos">
-      ${items || (ed ? '' : `<div class="pdb-empty">${t('a.db.noPhotos')}</div>`)}
+      ${items + queued || (ed ? '' : `<div class="pdb-empty">${t('a.db.noPhotos')}</div>`)}
       ${ed ? `<label class="pdb-photo-add">
           <input type="file" id="pdb-photo-file" accept="image/*" multiple hidden>
           <span>+ ${t('a.db.addPhotos')}</span>
         </label>` : ''}
     </div>`;
 }
+
+// Heading of a form section. Who may edit sees Edit; in the section being
+// edited it gives way to Cancel and Save. One section at a time: while one
+// is open the other Edit buttons are off.
+function secHead(sec, title, opts = {}) {
+  let ctl = '';
+  if (canEdit()) {
+    if (editing(sec)) {
+      ctl = `${opts.inEdit || ''}
+        <button type="button" class="btn btn-sm" data-sec-cancel="${sec}">${t('a.cancel')}</button>
+        <button type="button" class="btn btn-sm btn-primary" data-sec-save="${sec}">${t('a.save')}</button>`;
+    } else {
+      ctl = `<button type="button" class="btn btn-sm" data-sec-edit="${sec}"${
+        editing() ? ` disabled title="${t('a.db.oneSection')}"` : ''}>${t('a.edit')}</button>`;
+    }
+  }
+  return `<div class="pdb-card-head"><h4>${title}</h4><span class="pdb-spacer"></span>${opts.before || ''}${ctl}</div>`;
+}
+const secClass = (sec) => `pdb-card${editing(sec) ? ' pdb-sec-editing' : ''}`;
 
 function renderForm() {
   const body = document.getElementById('pdb-body');
@@ -772,11 +700,12 @@ function renderForm() {
     body.innerHTML = `<div class="empty-state">${t('a.db.none')}</div>`;
     return;
   }
-  const ed = editing();
   const proj = r.projects.map((p) => p.name || p.project_id).join(', ');
+  // In a description section being edited: list every property, not only the filled ones.
+  const showAll = `<label class="pdb-showall"><input type="checkbox" id="pdb-showall" ${S.showAll ? 'checked' : ''}> ${t('a.db.showAll')}</label>`;
   const profileDesc = r.profiles.map((pr) => {
     if (!M.byLevel.profile.length) return '';
-    if (!ed && !Object.keys(pr.desc).length) return '';
+    if (!editing('surface') && !Object.keys(pr.desc).length) return '';
     return descBlock('profile', pr.profile_id, pr.desc);
   }).join('');
   body.innerHTML = `
@@ -787,56 +716,53 @@ function renderForm() {
       <button type="button" class="btn btn-sm" data-nav="next" ${S.formOffset >= S.formTotal - 1 ? 'disabled' : ''} title="${t('a.db.next')}">▶</button>
       <button type="button" class="btn btn-sm" data-nav="last" ${S.formOffset >= S.formTotal - 1 ? 'disabled' : ''} title="${t('a.db.last')}">⏭</button>
       <span class="pdb-spacer"></span>
-      ${ed ? `
-        <label class="pdb-showall"><input type="checkbox" id="pdb-showall" ${S.showAll ? 'checked' : ''}> ${t('a.db.showAll')}</label>
-` : ''}
       <button type="button" class="btn btn-sm" id="pdb-report-btn">${t('a.db.report')}</button>
-      ${ed && M.is_admin ? `<button type="button" class="btn btn-sm pdb-danger" id="pdb-del-plot">${t('a.db.deleteProfile')}</button>` : ''}
     </div>
 
     <div class="pdb-form">
-      <div class="pdb-card pdb-head">
-        <div class="pdb-head-main">
-          <div class="pdb-title">${e(r.plot_code || `#${r.plot_id}`)}</div>
-          <div class="pdb-subtitle">${e(proj)}</div>
-          <div class="pdb-grid">
-            ${plotField('plot_code', t('a.db.code'), r.plot_code)}
-            ${plotField('type', t('a.db.type'), r.type, null, M.plot_types)}
-            ${plotField('sampling_date', t('a.db.date'), r.sampling_date, 'date')}
-            ${plotField('longitude', t('a.db.lon'), r.longitude, 'number')}
-            ${plotField('latitude', t('a.db.lat'), r.latitude, 'number')}
-            ${plotField('altitude', t('a.db.altitude'), r.altitude, 'number')}
-            ${plotField('positional_accuracy', t('a.db.accuracy'), r.positional_accuracy, 'number')}
+      <div class="${secClass('general')}">
+        ${secHead('general', t('a.db.general'), { inEdit: M.is_admin
+          ? `<button type="button" class="btn btn-sm pdb-danger" id="pdb-del-plot">${t('a.db.deleteProfile')}</button>` : '' })}
+        <div class="pdb-head">
+          <div class="pdb-head-main">
+            <div class="pdb-title">${e(r.plot_code || `#${r.plot_id}`)}</div>
+            <div class="pdb-subtitle">${e(proj)}</div>
+            <div class="pdb-grid">
+              ${plotField('plot_code', t('a.db.code'), r.plot_code)}
+              ${plotField('type', t('a.db.type'), r.type, null, M.plot_types)}
+              ${plotField('sampling_date', t('a.db.date'), r.sampling_date, 'date')}
+              ${plotField('longitude', t('a.db.lon'), r.longitude, 'number')}
+              ${plotField('latitude', t('a.db.lat'), r.latitude, 'number')}
+              ${plotField('altitude', t('a.db.altitude'), r.altitude, 'number')}
+              ${plotField('positional_accuracy', t('a.db.accuracy'), r.positional_accuracy, 'number')}
+            </div>
           </div>
-        </div>
-        <div class="pdb-head-map">
-          <div id="pdb-map"></div>
-          ${ed ? `<div class="pdb-hint">${t('a.db.mapHint')}</div>` : ''}
+          <div class="pdb-head-map">
+            <div id="pdb-map"></div>
+            ${editing('general') ? `<div class="pdb-hint">${t('a.db.mapHint')}</div>` : ''}
+          </div>
         </div>
       </div>
 
-      <div class="pdb-card">
-        <h4>${t('a.db.photos')}</h4>
+      <div class="${secClass('photos')}">
+        ${secHead('photos', t('a.db.photos'))}
         ${photosBlock()}
       </div>
 
-      <div class="pdb-card">
-        <h4>${t('a.db.site')}</h4>
+      <div class="${secClass('site')}">
+        ${secHead('site', t('a.db.site'), { inEdit: showAll })}
         ${descBlock('plot', r.plot_id, r.desc.plot)}
       </div>
 
-      <div class="pdb-card">
-        <h4>${t('a.db.surface')}</h4>
+      <div class="${secClass('surface')}">
+        ${secHead('surface', t('a.db.surface'), { inEdit: showAll })}
         ${descBlock('surface', r.plot_id, r.desc.surface)}
         ${profileDesc ? `<div class="pdb-sep"></div>${profileDesc}` : ''}
       </div>
 
-      <div class="pdb-card">
-        <div class="pdb-card-head">
-          <h4>${t('a.db.horizons')}</h4>
-          <span class="pdb-spacer"></span>
-          ${allElements().length ? `<span id="pdb-form-colpick">${columnChooser('form', formColumns())}</span>` : ''}
-        </div>
+      <div class="${secClass('horizons')}">
+        ${secHead('horizons', t('a.db.horizons'), { inEdit: showAll,
+          before: allElements().length ? `<span id="pdb-form-colpick">${columnChooser('form', formColumns())}</span>` : '' })}
         <div class="pdb-hz">
           <div class="pdb-sketch">${sketchSvg(allElements(), { selected: S.selEl, height: 340 })}</div>
           <div class="pdb-hz-list">${horizonsTable()}</div>
@@ -868,7 +794,7 @@ function mountFormMap() {
     }),
     controls: [],
   });
-  if (editing()) {
+  if (editing('general')) {
     formMap.on('singleclick', (ev) => {
       const [lon, lat] = toLonLat(ev.coordinate);
       setPlotValue('longitude', Number(lon.toFixed(6)));
@@ -896,30 +822,10 @@ function markerStyle() {
 
 // ---- form: collecting changes --------------------------------------------
 
-// The Save / Cancel bar: on screen whenever Edit mode is on, live once
-// something has been changed.
+// Marks the section being edited once something in it has changed.
 function markDirty() {
-  const bar = document.getElementById('pdb-savebar');
-  if (!bar) return;
-  bar.hidden = !editing();
-  bar.classList.toggle('pdb-savebar-dirty', dirty());
-  document.getElementById('pdb-save').disabled = !dirty();
-  document.getElementById('pdb-cancel').disabled = !dirty();
-  document.getElementById('pdb-savebar-n').textContent = dirty()
-    ? t('a.db.unsaved', { n: S.pending.size }) : t('a.db.noUnsaved');
-}
-
-async function saveTable() {
-  if (!dirty()) return;
-  try {
-    await api.pdbSave([...S.pending.values()]);
-    S.pending.clear();
-    S.changed.clear();
-    await loadTable();
-    status(t('a.db.saved'), 'ok');
-  } catch (err) {
-    status(err.message, 'err');
-  }
+  const card = document.querySelector('.pdb-sec-editing');
+  if (card) card.classList.toggle('pdb-sec-dirty', dirty());
 }
 
 function setPlotValue(name, value) {
@@ -981,14 +887,45 @@ function setNum(elementId, obsId, raw) {
   return true;
 }
 
-async function saveForm() {
-  if (!dirty()) return true;
+// Photographs: removals, captions and new pictures, in that order. Each
+// one leaves the waiting list as it succeeds, so a failure can be retried.
+async function savePhotoOps() {
+  for (const id of [...S.photo.deletes]) {
+    await api.pdbDeletePhoto(id);
+    S.photo.deletes.delete(id);
+    S.photo.captions.delete(id);
+  }
+  for (const [id, caption] of [...S.photo.captions]) {
+    await api.pdbUpdatePhoto(id, { caption });
+    S.photo.captions.delete(id);
+  }
+  const total = S.photo.uploads.length;
+  while (S.photo.uploads.length) {
+    const u = S.photo.uploads[0];
+    status(t('a.db.uploading', { n: total - S.photo.uploads.length + 1, total }));
+    await api.pdbUploadPhoto(S.record.plot_id, u.file, u.caption || '');
+    URL.revokeObjectURL(u.url);
+    S.photo.uploads.shift();
+  }
+}
+
+// Writes what the section being edited has collected and closes it.
+// keepEditing: the section stays open (used before adding or deleting a horizon).
+async function saveForm(opts = {}) {
   try {
-    await api.pdbSave([...S.pending.values()]);
+    const had = dirty();
+    if (S.pending.size) await api.pdbSave([...S.pending.values()]);
     S.pending.clear();
-    S.changed.clear();
-    await loadForm({ plotId: S.record.plot_id });
-    status(t('a.db.saved'), 'ok');
+    await savePhotoOps();
+    if (!opts.keepEditing) S.editSec = null;
+    if (had) {
+      await loadForm({ plotId: S.record.plot_id });
+      status(t('a.db.saved'), 'ok');
+    } else if (!opts.keepEditing) {
+      status('');
+      renderForm();
+    }
+    syncToolbar();
     return true;
   } catch (err) {
     status(err.message, 'err');
@@ -1079,21 +1016,9 @@ function lightbox(id) {
   show(i);
 }
 
-async function uploadPhotos(files) {
-  const plotId = S.record.plot_id;
-  let n = 0;
-  for (const f of files) {
-    status(t('a.db.uploading', { n: n + 1, total: files.length }));
-    try {
-      const photo = await api.pdbUploadPhoto(plotId, f, '');
-      S.record.photos.push(photo);
-      n += 1;
-    } catch (err) {
-      status(`${f.name}: ${err.message}`, 'err');
-      break;
-    }
-  }
-  if (n === files.length) status(t('a.db.saved'), 'ok');
+// New pictures wait, with a preview, until the section is saved.
+function queuePhotos(files) {
+  files.forEach((file) => S.photo.uploads.push({ file, url: URL.createObjectURL(file), caption: '' }));
   renderForm();
 }
 
@@ -1448,7 +1373,7 @@ function newProfileDialog() {
       <h3>${t('a.db.newProfile')}</h3>
       <div class="pdb-grid pdb-grid-2">
         ${field(t('a.db.project'), `<select id="np-project">${M.projects.map((p) =>
-          `<option value="${e(p.project_id)}" ${p.project_id === S.project ? 'selected' : ''}>${e(p.name || p.project_id)}</option>`).join('')}</select>`)}
+          `<option value="${e(pkey(p))}" ${pkey(p) === S.project ? 'selected' : ''}>${e(p.name || p.project_id)}</option>`).join('')}</select>`)}
         ${field(t('a.db.code'), '<input type="text" id="np-code">')}
         ${field(t('a.db.type'), `<select id="np-type"><option value=""></option>${M.plot_types.map((o) => `<option>${o}</option>`).join('')}</select>`)}
         ${field(t('a.db.date'), '<input type="date" id="np-date">')}
@@ -1475,9 +1400,10 @@ function newProfileDialog() {
     if (v('#np-lon') || v('#np-lat')) { values.longitude = v('#np-lon'); values.latitude = v('#np-lat'); }
     if (v('#np-alt')) values.altitude = v('#np-alt');
     try {
-      const res = await api.pdbCreatePlot(v('#np-project'), values);
+      const key = v('#np-project');
+      const res = await api.pdbCreatePlot(key.slice(key.indexOf('|') + 1), values, key.slice(0, key.indexOf('|')));
       close();
-      const p = M.projects.find((x) => x.project_id === v('#np-project'));
+      const p = M.projects.find((x) => pkey(x) === v('#np-project'));
       if (p) p.profiles += 1;
       S.view = 'form';
       S.selEl = null;
@@ -1518,6 +1444,14 @@ function wire(root) {
       S.colMenu = null;
       root.querySelectorAll('.pdb-colpick-menu').forEach((m) => { m.hidden = true; });
     }
+    const projBtn = el.closest('#pdb-projects [data-project]');
+    if (projBtn) {
+      if (projBtn.dataset.project === S.project || !leaveGuard()) return;
+      S.project = projBtn.dataset.project; S.page = 0; S.formOffset = 0; S.selEl = null;
+      status('');
+      refresh();
+      return;
+    }
     const viewBtn = el.closest('.pdb-views button');
     if (viewBtn) {
       if (viewBtn.dataset.view === S.view || !leaveGuard()) return;
@@ -1528,23 +1462,6 @@ function wire(root) {
       refresh();
       return;
     }
-    const modeBtn = el.closest('.pdb-mode button');
-    if (modeBtn) {
-      const edit = modeBtn.dataset.mode === 'edit';
-      if (edit === S.edit) return;
-      // Going back to View with unsaved edits asks first.
-      const had = dirty();
-      if (!edit && !leaveGuard()) return;
-      S.edit = edit;
-      syncToolbar();
-      try {
-        if (S.view === 'form') {
-          if (S.record) await loadForm({ plotId: S.record.plot_id });
-        } else if (had) await loadTable();   // edits were dropped: show the stored data again
-        else renderTable();
-      } catch (err) { status(err.message, 'err'); }
-      return;
-    }
     if (el.id === 'pdb-new') { if (leaveGuard()) newProfileDialog(); return; }
 
     // tables
@@ -1553,7 +1470,7 @@ function wire(root) {
       if (!leaveGuard()) return;
       const row = S.rows[Number(open.dataset.i)];
       S.view = 'form';
-      S.selEl = row.element_id || null;
+      S.selEl = null;
       syncToolbar();
       try { await loadForm({ plotId: row.plot_id }); } catch (err) { status(err.message, 'err'); }
       return;
@@ -1567,24 +1484,29 @@ function wire(root) {
       refresh();
       return;
     }
-    const td = el.closest('td.pdb-editable');
-    if (td && editing()) { startCellEdit(td); return; }
 
     // form
     const nav = el.closest('[data-nav]');
     if (nav) { navigate(nav.dataset.nav); return; }
-    if (el.id === 'pdb-save') {
-      if (S.view === 'form') saveForm(); else saveTable();
+    const secEdit = el.closest('[data-sec-edit]');
+    if (secEdit) {
+      if (editing()) return;                       // one section at a time
+      S.editSec = secEdit.dataset.secEdit;
+      status('');
+      syncToolbar();
+      renderForm();
       return;
     }
-    if (el.id === 'pdb-cancel') {
-      // Drops every unsaved edit and shows the data as stored.
-      S.pending.clear();
-      S.changed.clear();
+    if (el.closest('[data-sec-save]')) { saveForm(); return; }
+    if (el.closest('[data-sec-cancel]')) {
+      // Drops what was not saved and shows the section as stored.
+      const had = dirty();
+      endEdit();
       status('');
+      syncToolbar();
       try {
-        if (S.view === 'form') await loadForm({ plotId: S.record.plot_id });
-        else await loadTable();
+        if (had) await loadForm({ plotId: S.record.plot_id });
+        else renderForm();
       } catch (err) { status(err.message, 'err'); }
       return;
     }
@@ -1593,7 +1515,7 @@ function wire(root) {
       if (!confirm(t('a.db.deleteProfileConfirm', { code: S.record.plot_code || S.record.plot_id }))) return;
       try {
         await api.pdbDeletePlot(S.record.plot_id);
-        S.pending.clear();
+        endEdit();
         S.selEl = null;
         status(t('a.db.deleted'), 'ok');
         await loadForm({ offset: S.formOffset });
@@ -1604,7 +1526,7 @@ function wire(root) {
     if (delEl) {
       const target = allElements().find((x) => x.element_id === Number(delEl.dataset.delEl));
       if (!target || !confirm(t('a.db.deleteHorizonConfirm', { name: `${target.horizon || ''} ${depths(target)}` }))) return;
-      if (dirty() && !(await saveForm())) return;
+      if (dirty() && !(await saveForm({ keepEditing: true }))) return;
       try {
         await api.pdbDeleteElement(target.element_id);
         await loadForm({ plotId: S.record.plot_id });
@@ -1619,7 +1541,7 @@ function wire(root) {
         lower_depth: document.getElementById('pdb-hz-lower').value.trim(),
         type: document.getElementById('pdb-hz-type').value,
       };
-      if (dirty() && !(await saveForm())) return;
+      if (dirty() && !(await saveForm({ keepEditing: true }))) return;
       try {
         const res = await api.pdbCreateElement(S.record.plot_id, values);
         S.selEl = res.element_id;
@@ -1639,14 +1561,19 @@ function wire(root) {
       return;
     }
     const delPhoto = el.closest('[data-del-photo]');
-    if (delPhoto) {
-      if (!confirm(t('a.db.deletePhotoConfirm'))) return;
-      try {
-        const id = Number(delPhoto.dataset.delPhoto);
-        await api.pdbDeletePhoto(id);
-        S.record.photos = S.record.photos.filter((p) => p.photo_id !== id);
-        renderForm();
-      } catch (err) { status(err.message, 'err'); }
+    if (delPhoto && editing('photos')) {
+      // Taken off the form now, removed from the database on Save.
+      const id = Number(delPhoto.dataset.delPhoto);
+      S.photo.deletes.add(id);
+      S.photo.captions.delete(id);
+      renderForm();
+      return;
+    }
+    const delNew = el.closest('[data-del-new]');
+    if (delNew && editing('photos')) {
+      const [gone] = S.photo.uploads.splice(Number(delNew.dataset.delNew), 1);
+      if (gone) URL.revokeObjectURL(gone.url);
+      renderForm();
       return;
     }
     const photo = el.closest('img[data-photo-img]');
@@ -1667,19 +1594,13 @@ function wire(root) {
       redrawColumns(table);
       return;
     }
-    if (el.id === 'pdb-project') {
-      if (!leaveGuard()) { el.value = S.project; return; }
-      S.project = el.value; S.page = 0; S.formOffset = 0; S.selEl = null;
-      refresh();
-      return;
-    }
     if (el.id === 'pdb-showall') { S.showAll = el.checked; renderForm(); return; }
     if (el.id === 'pdb-goto') {
       const n = parseInt(el.value, 10);
       if (!Number.isNaN(n)) navigate(Math.min(Math.max(1, n), S.formTotal) - 1);
       return;
     }
-    if (el.id === 'pdb-photo-file') { if (el.files.length) uploadPhotos([...el.files]); return; }
+    if (el.id === 'pdb-photo-file') { if (el.files.length && editing('photos')) queuePhotos([...el.files]); return; }
     if (!editing() || S.view !== 'form') return;
     if (el.dataset.plot) {
       setPlotValue(el.dataset.plot, el.value.trim() === '' ? null : el.value.trim());
@@ -1710,13 +1631,11 @@ function wire(root) {
         markDirty();
       }
     } else if (el.dataset.caption) {
-      try {
-        const id = Number(el.dataset.caption);
-        await api.pdbUpdatePhoto(id, { caption: el.value });
-        const p = S.record.photos.find((x) => x.photo_id === id);
-        if (p) p.caption = el.value.trim() || null;
-        status(t('a.db.saved'), 'ok');
-      } catch (err) { status(err.message, 'err'); }
+      S.photo.captions.set(Number(el.dataset.caption), el.value.trim());
+      markDirty();
+    } else if (el.dataset.newCaption) {
+      const u = S.photo.uploads[Number(el.dataset.newCaption)];
+      if (u) u.caption = el.value.trim();
     }
   });
 
@@ -1767,13 +1686,8 @@ export async function mountProfileDatabase() {
     try {
       const meta = await api.pdbMeta();
       indexMeta(meta);
-      const sel = document.getElementById('pdb-project');
-      if (sel) {
-        sel.innerHTML = `<option value="">${t('a.db.allProjects')}</option>` + M.projects.map((p) =>
-          `<option value="${e(p.project_id)}">${e(p.name || p.project_id)} (${p.profiles})</option>`).join('');
-        if (!M.projects.some((p) => p.project_id === S.project)) S.project = '';
-        sel.value = S.project;
-      }
+      if (!M.projects.some((p) => pkey(p) === S.project)) S.project = '';
+      syncToolbar();
     } catch (err) { /* keep what is on screen */ }
   } else {
     return;
