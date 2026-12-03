@@ -379,6 +379,17 @@ class SISApiClient {
     });
   }
 
+  // A project is identified by country + code: the same code can exist under
+  // two countries. `ref` is the bare code or "CC|CODE" (how the admin tables
+  // key their rows); the country travels as ?country_id=.
+  projectUrl(prefix, ref, suffix = '') {
+    const parts = String(ref).split('|');
+    const code = parts.length > 1 ? parts[1] : parts[0];
+    const cc = parts.length > 1 ? parts[0] : '';
+    return `${prefix}/${encodeURIComponent(code)}${suffix}`
+      + (cc ? `?country_id=${encodeURIComponent(cc)}` : '');
+  }
+
   // Soil profile layers (per-project)
   async getSoilProfileLayers() {
     return this.authenticatedRequest('/api/layer/soil_profiles');
@@ -389,56 +400,56 @@ class SISApiClient {
   }
 
   async setSoilProfileSymbology(projectId, body) {
-    return this.authenticatedRequest(`/api/layer/soil_profiles/${encodeURIComponent(projectId)}/symbology`, {
+    return this.authenticatedRequest(this.projectUrl('/api/layer/soil_profiles', projectId, '/symbology'), {
       method: 'PATCH',
       body: JSON.stringify(body),
     });
   }
 
   async setSoilProfileOrder(projectId, displayOrder) {
-    return this.authenticatedRequest(`/api/layer/soil_profiles/${encodeURIComponent(projectId)}/order`, {
+    return this.authenticatedRequest(this.projectUrl('/api/layer/soil_profiles', projectId, '/order'), {
       method: 'PATCH',
       body: JSON.stringify({ display_order: displayOrder }),
     });
   }
 
   async setSoilProfileActive(projectId, activeDefault) {
-    return this.authenticatedRequest(`/api/layer/soil_profiles/${encodeURIComponent(projectId)}/active`, {
+    return this.authenticatedRequest(this.projectUrl('/api/layer/soil_profiles', projectId, '/active'), {
       method: 'PATCH',
       body: JSON.stringify({ active_default: activeDefault }),
     });
   }
 
   async setSoilProfilePublish(projectId, isPublished) {
-    return this.authenticatedRequest(`/api/layer/soil_profiles/${encodeURIComponent(projectId)}/publish`, {
+    return this.authenticatedRequest(this.projectUrl('/api/layer/soil_profiles', projectId, '/publish'), {
       method: 'PATCH',
       body: JSON.stringify({ is_published: isPublished })
     });
   }
 
   async setSoilProfileLimit(projectId, profileLimit) {
-    return this.authenticatedRequest(`/api/layer/soil_profiles/${encodeURIComponent(projectId)}/limit`, {
+    return this.authenticatedRequest(this.projectUrl('/api/layer/soil_profiles', projectId, '/limit'), {
       method: 'PATCH',
       body: JSON.stringify({ profile_limit: profileLimit })
     });
   }
 
   async setSoilProfileBlur(projectId, spatialBlurM) {
-    return this.authenticatedRequest(`/api/layer/soil_profiles/${encodeURIComponent(projectId)}/blur`, {
+    return this.authenticatedRequest(this.projectUrl('/api/layer/soil_profiles', projectId, '/blur'), {
       method: 'PATCH',
       body: JSON.stringify({ spatial_blur_m: spatialBlurM })
     });
   }
 
   async setSoilProfileLocationsOnly(projectId, locationsOnly) {
-    return this.authenticatedRequest(`/api/layer/soil_profiles/${encodeURIComponent(projectId)}/locations-only`, {
+    return this.authenticatedRequest(this.projectUrl('/api/layer/soil_profiles', projectId, '/locations-only'), {
       method: 'PATCH',
       body: JSON.stringify({ locations_only: locationsOnly })
     });
   }
 
   async deleteSoilProfileData(projectId) {
-    return this.authenticatedRequest(`/api/layer/soil_profiles/${encodeURIComponent(projectId)}/profiles`, {
+    return this.authenticatedRequest(this.projectUrl('/api/layer/soil_profiles', projectId, '/profiles'), {
       method: 'DELETE'
     });
   }
@@ -559,7 +570,7 @@ class SISApiClient {
   }
 
   async updateProject(projectId, data) {
-    return this.authenticatedRequest(`/api/codelist/projects/${encodeURIComponent(projectId)}`, {
+    return this.authenticatedRequest(this.projectUrl('/api/codelist/projects', projectId), {
       method: 'PATCH',
       body: JSON.stringify(data)
     });
@@ -571,11 +582,11 @@ class SISApiClient {
   }
 
   async getProjectDependents(projectId) {
-    return this.authenticatedRequest(`/api/projects/${encodeURIComponent(projectId)}/dependents`);
+    return this.authenticatedRequest(this.projectUrl('/api/projects', projectId, '/dependents'));
   }
 
   async deleteProject(projectId, actions) {
-    return this.authenticatedRequest(`/api/projects/${encodeURIComponent(projectId)}`, {
+    return this.authenticatedRequest(this.projectUrl('/api/projects', projectId), {
       method: 'DELETE',
       body: JSON.stringify(actions || {})
     });

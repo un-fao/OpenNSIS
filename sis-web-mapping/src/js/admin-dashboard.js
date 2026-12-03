@@ -1236,6 +1236,13 @@ class AdminDashboard {
   }
 
   // ==================== Projects management ====================
+  // Row key of a project in the admin tables: country + code, because the
+  // same code can exist under two countries. api-client turns it back into
+  // the code plus ?country_id=.
+  _projKey(p) {
+    return p.country_id ? `${p.country_id}|${p.project_id}` : String(p.project_id);
+  }
+
   async loadProjects() {
     try {
       this.projects = await api.getManagedProjects();
@@ -1255,6 +1262,7 @@ class AdminDashboard {
     }
     tbody.innerHTML = rows.map(p => {
       const pid = this.escapeHtml(p.project_id);
+      const key = this.escapeHtml(this._projKey(p));
       const name = this.escapeHtml(p.name || p.project_id);
       const desc = this.escapeHtml(p.description || '');
       return `
@@ -1264,16 +1272,16 @@ class AdminDashboard {
         <td style="max-width:280px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="${desc}">${desc}</td>
         <td>${Number(p.profile_count || 0).toLocaleString()}</td>
         <td>${Number(p.raster_count || 0).toLocaleString()}</td>
-        <td><button class="btn btn-secondary btn-sm proj-edit-btn" data-project-id="${pid}">${t('a.edit')}</button></td>
-        <td><button class="btn btn-sm proj-del-btn" style="background:#dc3545;color:#fff;" data-project-id="${pid}">${t('a.delete')}</button></td>
+        <td><button class="btn btn-secondary btn-sm proj-edit-btn" data-project-id="${key}">${t('a.edit')}</button></td>
+        <td><button class="btn btn-sm proj-del-btn" style="background:#dc3545;color:#fff;" data-project-id="${key}">${t('a.delete')}</button></td>
       </tr>`;
     }).join('');
     tbody.querySelectorAll('.proj-edit-btn').forEach(b => b.addEventListener('click', (e) => {
-      const p = (this.projects || []).find(x => String(x.project_id) === e.currentTarget.dataset.projectId);
+      const p = (this.projects || []).find(x => this._projKey(x) === e.currentTarget.dataset.projectId);
       if (p) this.openProjectModal(p);
     }));
     tbody.querySelectorAll('.proj-del-btn').forEach(b => b.addEventListener('click', (e) => {
-      const p = (this.projects || []).find(x => String(x.project_id) === e.currentTarget.dataset.projectId);
+      const p = (this.projects || []).find(x => this._projKey(x) === e.currentTarget.dataset.projectId);
       if (p) this.openDeleteProjectModal(p);
     }));
   }
@@ -1435,7 +1443,7 @@ class AdminDashboard {
     status.textContent = isNew ? t('a.st.creating') : t('a.st.saving2'); status.style.color = '#666';
     try {
       if (isNew) await api.createProject({ project_id: projectId, name, description: description || null });
-      else await api.updateProject(projectId, { name, description: description || null });
+      else await api.updateProject(cc ? `${cc}|${projectId}` : projectId, { name, description: description || null });
       // On edit always save (to persist removals); on create only if any given.
       if (!isNew || authors.length) {
         await api.saveEtlMetadata({ project_id: projectId, country_id: cc || undefined, authors });
@@ -1452,7 +1460,7 @@ class AdminDashboard {
   async openDeleteProjectModal(project) {
     const pid = project.project_id;
     let dep;
-    try { dep = await api.getProjectDependents(pid); }
+    try { dep = await api.getProjectDependents(this._projKey(project)); }
     catch (e) { alert(t('a.pm.loadDepsFailed') + e.message); return; }
     const cc = dep.country_id || project.country_id || '';
     // Reassignment can only stay within the same country — the project key
@@ -1487,7 +1495,8 @@ class AdminDashboard {
         <button type="button" class="btn btn-sm pm-confirm" style="background:#dc3545;color:#fff;">${t('a.pm.deleteBtn')}</button>
       </div>`, 560);
     body.querySelector('.pm-cancel').addEventListener('click', () => document.getElementById('project-modal-overlay').remove());
-    body.querySelector('.pm-confirm').addEventListener('click', () => this.confirmDeleteProject(pid, dep));
+    body.querySelector('.pm-confirm').addEventListener('click', () =>
+      this.confirmDeleteProject(cc ? `${cc}|${pid}` : pid, dep));
   }
 
   async confirmDeleteProject(projectId, dep) {
@@ -3733,14 +3742,14 @@ class AdminDashboard {
 
   async moveSoilProfileLayer(projectId, dir) {
     const arr = (this.soilProfileLayers || []).slice();
-    const i = arr.findIndex(r => r.project_id === projectId);
+    const i = arr.findIndex(r => this._projKey(r) === projectId);
     const j = i + dir;
     if (i < 0 || j < 0 || j >= arr.length) return;
     [arr[i], arr[j]] = [arr[j], arr[i]];
     try {
       for (let k = 0; k < arr.length; k++) {
         if (arr[k].display_order !== k) {
-          await api.setSoilProfileOrder(arr[k].project_id, k);
+          await api.setSoilProfileOrder(this._projKey(arr[k]), k);
         }
       }
       await this.loadSoilProfileLayers(); this.renderSoilProfileLayers();
@@ -3822,7 +3831,8 @@ class AdminDashboard {
     }
 
     tbody.innerHTML = rows.map((r, rowIdx) => {
-      const pid = this.escapeHtml(r.project_id);
+      // country + code: the handlers below look the row up by this key
+      const pid = this.escapeHtml(this._projKey(r));
       const name = this.escapeHtml(r.project_name || r.project_id);
       const limitVal = r.profile_limit == null ? '' : String(r.profile_limit);
       const blurVal = r.spatial_blur_m == null ? '' : String(r.spatial_blur_m);
@@ -3931,7 +3941,7 @@ class AdminDashboard {
 
     tbody.querySelectorAll('.sp-symbology-btn').forEach(btn => {
       btn.addEventListener('click', (e) => {
-        const row = (this.soilProfileLayers || []).find(r => r.project_id === e.currentTarget.dataset.projectId);
+        const row = (this.soilProfileLayers || []).find(r => this._projKey(r) === e.currentTarget.dataset.projectId);
         if (row) this.openSymbologyModal(row);
       });
     });
@@ -3950,7 +3960,7 @@ class AdminDashboard {
       input.addEventListener('input', (e) => {
         const projectId = e.currentTarget.dataset.projectId;
         const raw = (e.currentTarget.value || '').trim();
-        const current = this.soilProfileLayers.find(r => r.project_id === projectId);
+        const current = this.soilProfileLayers.find(r => this._projKey(r) === projectId);
         const original = current && current.profile_limit != null ? String(current.profile_limit) : '';
         if (raw === original) {
           delete this.pendingSoilProfileLimits[projectId];
@@ -3963,7 +3973,7 @@ class AdminDashboard {
       input.addEventListener('input', (e) => {
         const projectId = e.currentTarget.dataset.projectId;
         const raw = (e.currentTarget.value || '').trim();
-        const current = this.soilProfileLayers.find(r => r.project_id === projectId);
+        const current = this.soilProfileLayers.find(r => this._projKey(r) === projectId);
         const original = current && current.spatial_blur_m != null ? String(current.spatial_blur_m) : '';
         if (raw === original) {
           delete this.pendingSoilProfileBlurs[projectId];
@@ -4057,7 +4067,7 @@ class AdminDashboard {
       const status = body.querySelector('.pm-status');
       status.style.color = '#666'; status.textContent = t('a.st.saving2');
       try {
-        await api.setSoilProfileSymbology(pid, {
+        await api.setSoilProfileSymbology(this._projKey(row), {
           marker_shape: shapeEl.value,
           marker_size: parseFloat(sizeEl.value),
           marker_color: colorEl.value,
@@ -4123,7 +4133,7 @@ class AdminDashboard {
       }
       try {
         await api.setSoilProfileLimit(projectId, limit);
-        const row = (this.soilProfileLayers || []).find(r => r.project_id === projectId);
+        const row = (this.soilProfileLayers || []).find(r => this._projKey(r) === projectId);
         if (row) row.profile_limit = limit;
         anySaved = true;
       } catch (error) {
@@ -4150,7 +4160,7 @@ class AdminDashboard {
       }
       try {
         await api.setSoilProfileBlur(projectId, blur);
-        const row = (this.soilProfileLayers || []).find(r => r.project_id === projectId);
+        const row = (this.soilProfileLayers || []).find(r => this._projKey(r) === projectId);
         if (row) row.spatial_blur_m = blur;
         anySaved = true;
       } catch (error) {

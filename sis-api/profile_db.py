@@ -76,13 +76,40 @@ async def get_data_editor(current_user: dict = Depends(get_current_user)) -> dic
 
 # ==================== Shared with the CSV ingest ====================
 
+def _profile_site_id(cur, country_id: str, project_id: str) -> str:
+    """The site that holds a project's profiles. Normally site_id = project_id.
+    The same project code can exist under two countries, though, and those are
+    two projects: if the site named after the code already belongs to the
+    other one, this project gets its own site '<CC>-<PROJ>'. Sharing the site
+    would file this project's profiles under the other project (the
+    project_site link cannot even be written — its key is project_id +
+    site_id), where they could no longer be told apart or deleted."""
+    def _val(row):
+        return (row["site_id"] if isinstance(row, dict) else row[0]) if row else None
+    own = f"{country_id}-{project_id}"
+    cur.execute("""
+        SELECT site_id FROM soil_data.project_site
+        WHERE country_id = %s AND project_id = %s AND site_id IN (%s, %s)
+        ORDER BY (site_id = %s) DESC LIMIT 1
+    """, (country_id, project_id, project_id, own, project_id))
+    linked = _val(cur.fetchone())
+    if linked:
+        return linked
+    cur.execute("""
+        SELECT site_id FROM soil_data.project_site
+        WHERE site_id = %s AND NOT (country_id = %s AND project_id = %s) LIMIT 1
+    """, (project_id, country_id, project_id))
+    return own if _val(cur.fetchone()) else project_id
+
+
 def ensure_profile_container(cur, country_id: str, project_id: str) -> str:
-    """Make sure a project can hold profiles: its site (site_id = project_id),
-    the project_site link and the stub mapset + layer '<CC>-<PROJ>' that the
-    Soil profiles tab hangs its policy fields on (is_published,
-    profile_limit, spatial_blur_m). Returns the site_id. Used by the CSV
-    ingest and by "New profile" in the Database tab."""
-    site_id = project_id
+    """Make sure a project can hold profiles: its site (site_id = project_id,
+    see _profile_site_id for the exception), the project_site link and the
+    stub mapset + layer '<CC>-<PROJ>' that the Soil profiles tab hangs its
+    policy fields on (is_published, profile_limit, spatial_blur_m). Returns
+    the site_id. Used by the CSV ingest and by "New profile" in the Database
+    tab."""
+    site_id = _profile_site_id(cur, country_id, project_id)
     cur.execute("""
         INSERT INTO soil_data.site (site_id) VALUES (%s)
         ON CONFLICT (site_id) DO NOTHING

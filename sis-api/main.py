@@ -1949,15 +1949,38 @@ def _instance_country_code(cur) -> str:
     return os.getenv("COUNTRY_CODE", "BT").upper()
 
 
-def _project_country_id(cur, project_id):
-    """Country that owns `project_id` in soil_data.project (first if the id
-    exists under several countries), or None. The composite FK on
-    api.uploaded_dataset / proj_x_org_x_ind must match this."""
+def _project_country_id(cur, project_id, country_id=None):
+    """Country that owns `project_id` in soil_data.project, or None. The
+    composite FK on api.uploaded_dataset / proj_x_org_x_ind must match this.
+
+    A project is identified by country + code, so the same code can exist
+    under two countries (an instance whose COUNTRY_CODE was changed after its
+    first projects were created). Then: the `country_id` the caller names if
+    the project exists there, else this instance's own country, else the
+    first one — never an arbitrary pick when the caller said which."""
     if not project_id:
         return None
     cur.execute("SELECT country_id FROM soil_data.project WHERE project_id = %s "
-                "ORDER BY country_id LIMIT 1", (project_id,))
-    return _row_get(cur.fetchone(), "country_id", 0)
+                "ORDER BY country_id", (project_id,))
+    owners = [_row_get(r, "country_id", 0) for r in cur.fetchall()]
+    if not owners:
+        return None
+    wanted = (country_id or "").strip().upper()
+    if wanted:
+        return wanted if wanted in owners else None
+    if len(owners) > 1:
+        own = _instance_country_code(cur)
+        if own in owners:
+            return own
+    return owners[0]
+
+
+def _require_project_country(cur, project_id, country_id=None):
+    """`_project_country_id`, or a 404 when there is no such project."""
+    cc = _project_country_id(cur, project_id, country_id)
+    if not cc:
+        raise HTTPException(status_code=404, detail="Project not found")
+    return cc
 
 
 def _validate_project_id(pid: str):
@@ -2011,7 +2034,9 @@ async def create_project(payload: dict, current_user: dict = Depends(get_current
                     + (getattr(e, "pgerror", None) or str(e)).splitlines()[0]))
 
 @app.patch("/api/codelist/projects/{project_id}")
-async def update_project(project_id: str, payload: dict, current_user: dict = Depends(get_current_user)):
+async def update_project(project_id: str, payload: dict,
+                         country_id: Optional[str] = None,
+                         current_user: dict = Depends(get_current_user)):
     # Metadata-only edit (never the project_id). Accept `name`, and either
     # `description` or the legacy ETL key `abstract`. Only the keys present in
     # the payload are updated, so old callers that send just a description keep
@@ -2029,11 +2054,13 @@ async def update_project(project_id: str, payload: dict, current_user: dict = De
         params.append((description or "").strip() or None)
     if not sets:
         return {"message": "Nothing to update"}
-    params.append(project_id)
     with get_db() as conn:
         with conn.cursor() as cur:
+            cc = _require_project_country(cur, project_id, country_id)
+            params += [cc, project_id]
             cur.execute(
-                f"UPDATE soil_data.project SET {', '.join(sets)} WHERE project_id = %s",
+                f"UPDATE soil_data.project SET {', '.join(sets)} "
+                "WHERE country_id = %s AND project_id = %s",
                 tuple(params),
             )
             if cur.rowcount == 0:
@@ -2047,20 +2074,20 @@ async def update_project(project_id: str, payload: dict, current_user: dict = De
                 SET title    = p.name,
                     abstract = COALESCE(p.description, m.abstract)
                 FROM soil_data.project p
-                WHERE p.project_id = %s
+                WHERE p.country_id = %s AND p.project_id = %s
                   AND m.country_id = p.country_id
                   AND m.mapset_id = p.country_id || '-' || p.project_id
-            """, (project_id,))
+            """, (cc, project_id))
             cur.execute("""
                 UPDATE soil_data.layer l
                 SET costum_name = p.name
                 FROM soil_data.project p
-                WHERE p.project_id = %s
+                WHERE p.country_id = %s AND p.project_id = %s
                   AND l.layer_id = p.country_id || '-' || p.project_id
-            """, (project_id,))
+            """, (cc, project_id))
     # After commit: push the edit into the pyCSW records of the project's
     # stub + rasters (authors/abstract/title are baked into the ISO XML).
-    _refresh_project_catalogue_records(project_id)
+    _refresh_project_catalogue_records(project_id, cc)
     return {"message": "Project updated"}
 
 
@@ -2070,12 +2097,9 @@ async def update_project(project_id: str, payload: dict, current_user: dict = De
 # reassign them to another project — updating ids / files / web-services / the
 # pyCSW catalogue accordingly.
 
-def _project_country_of(cur, project_id):
+def _project_country_of(cur, project_id, country_id=None):
     """The country_id that owns project_id, or None (404 caller-side)."""
-    cur.execute("SELECT country_id FROM soil_data.project WHERE project_id = %s "
-                "ORDER BY country_id LIMIT 1", (project_id,))
-    row = cur.fetchone()
-    return (row["country_id"] if isinstance(row, dict) else row[0]) if row else None
+    return _project_country_id(cur, project_id, country_id)
 
 
 def _project_raster_layer_ids(cur, cc, project_id):
@@ -2465,13 +2489,12 @@ async def list_projects_managed(current_user: dict = Depends(get_current_user)):
 
 
 @app.get("/api/projects/{project_id}/dependents")
-async def get_project_dependents(project_id: str, current_user: dict = Depends(get_current_user)):
+async def get_project_dependents(project_id: str, country_id: Optional[str] = None,
+                                 current_user: dict = Depends(get_current_user)):
     """Dependent objects of a project, to drive the delete dialog."""
     with get_db() as conn:
         with conn.cursor(cursor_factory=RealDictCursor) as cur:
-            cc = _project_country_of(cur, project_id)
-            if not cc:
-                raise HTTPException(status_code=404, detail="Project not found")
+            cc = _require_project_country(cur, project_id, country_id)
             cur.execute("""
                 SELECT count(DISTINCT pr.profile_id) AS profiles
                 FROM soil_data.project_site ps
@@ -2495,6 +2518,7 @@ async def get_project_dependents(project_id: str, current_user: dict = Depends(g
 async def delete_project_managed(
     project_id: str,
     payload: dict = Body(default={}),
+    country_id: Optional[str] = None,
     current_user: dict = Depends(get_current_admin_user),
 ):
     """Delete a project. For each dependent type present, the payload chooses to
@@ -2514,9 +2538,7 @@ async def delete_project_managed(
 
     with get_db() as conn:
         with conn.cursor(cursor_factory=RealDictCursor) as cur:
-            cc = _project_country_of(cur, project_id)
-            if not cc:
-                raise HTTPException(status_code=404, detail="Project not found")
+            cc = _require_project_country(cur, project_id, country_id)
             raster_ids = _project_raster_layer_ids(cur, cc, project_id)
             cur.execute("""
                 SELECT count(DISTINCT pr.profile_id) AS n
@@ -3558,7 +3580,8 @@ async def ingest_dataset(
             if not ds0:
                 raise HTTPException(status_code=404, detail="Dataset not found")
             if not (license_val or "").strip():
-                cc0 = (_project_country_id(cur, ds0.get("project_id"))
+                cc0 = (_project_country_id(cur, ds0.get("project_id"), ds0.get("country_id"))
+                       or _project_country_id(cur, ds0.get("project_id"))
                        or ds0.get("country_id") or _instance_country_code(cur))
                 cur.execute("SELECT other_constraints FROM soil_data.mapset WHERE mapset_id = %s",
                             (f"{cc0}-{ds0.get('project_id')}",))
@@ -3585,8 +3608,11 @@ async def ingest_dataset(
             project_id = dataset.get("project_id")
             # Resolve the country from the project itself so ingest writes rows
             # (project_site, …) under the project's real owner — not the stale
-            # env default that the dataset may have been registered with.
-            country_id = (_project_country_id(cur, project_id)
+            # env default that the dataset may have been registered with. The
+            # dataset's own country wins when the project exists there (the
+            # same code can exist under two countries).
+            country_id = (_project_country_id(cur, project_id, dataset.get("country_id"))
+                          or _project_country_id(cur, project_id)
                           or dataset.get("country_id")
                           or _instance_country_code(cur))
             epsg = dataset.get("cords_epsg") or "4326"
@@ -4020,9 +4046,16 @@ async def ingest_dataset(
                   distribution_format  = 'PostGIS',
                   file_size            = pg_total_relation_size(('soil_data_upload.' || %s)::regclass),
                   file_size_pretty     = pg_size_pretty(pg_total_relation_size(('soil_data_upload.' || %s)::regclass)),
+                  -- the uploaded file's name, unless another layer already
+                  -- carries it (file_orig_name is unique: two projects fed
+                  -- from files of the same name must not fail the ingest)
                   file_orig_name       = COALESCE(
-                                            (SELECT file_name FROM api.uploaded_dataset
-                                             WHERE table_name = %s),
+                                            (SELECT d.file_name FROM api.uploaded_dataset d
+                                             WHERE d.table_name = %s
+                                               AND NOT EXISTS (
+                                                 SELECT 1 FROM soil_data.layer o
+                                                 WHERE o.file_orig_name = d.file_name
+                                                   AND o.layer_id <> l.layer_id)),
                                             l.file_orig_name),
                   file_path            = 'soil_data_upload.' || %s
                 FROM (
@@ -4773,7 +4806,10 @@ def _prune_dataset_rows(cur, dataset: dict) -> dict:
     """
     project_id = dataset.get("project_id")
     table_name = dataset.get("table_name")
-    cur.execute("SELECT site_id FROM soil_data.project_site WHERE project_id = %s", (project_id,))
+    country_id = _project_country_id(cur, project_id, dataset.get("country_id")) \
+        or _project_country_id(cur, project_id)
+    cur.execute("SELECT site_id FROM soil_data.project_site WHERE country_id = %s AND project_id = %s",
+                (country_id, project_id))
     site_ids = [r["site_id"] for r in cur.fetchall()]
 
     cur.execute("SELECT plot_id FROM soil_data.plot WHERE csv = %s", (table_name,))
@@ -4816,8 +4852,9 @@ def _prune_dataset_rows(cur, dataset: dict) -> dict:
         cur.execute("SELECT 1 FROM soil_data.plot WHERE site_id = %s LIMIT 1", (site_id,))
         if cur.fetchone():
             continue  # plots still exist (from other CSVs) — keep site
-        cur.execute("DELETE FROM soil_data.project_site WHERE project_id = %s AND site_id = %s",
-                    (project_id, site_id))
+        cur.execute("DELETE FROM soil_data.project_site "
+                    "WHERE country_id = %s AND project_id = %s AND site_id = %s",
+                    (country_id, project_id, site_id))
         deleted["project_site"] += cur.rowcount
         cur.execute("SELECT COUNT(*) AS cnt FROM soil_data.project_site WHERE site_id = %s", (site_id,))
         if cur.fetchone()["cnt"] == 0:
@@ -5580,19 +5617,21 @@ class SoilProfilePublishUpdate(BaseModel):
 async def set_soil_profile_publish(
     project_id: str,
     body: SoilProfilePublishUpdate,
+    country_id: Optional[str] = None,
     current_user: dict = Depends(get_current_user),
 ):
     with get_db() as conn:
         with conn.cursor() as cur:
+            cc = _require_project_country(cur, project_id, country_id)
             cur.execute(
                 """
                 UPDATE soil_data.layer l
                 SET is_published = %s
                 FROM soil_data.project p
                 WHERE l.layer_id = p.country_id || '-' || p.project_id
-                  AND p.project_id = %s
+                  AND p.country_id = %s AND p.project_id = %s
                 """,
-                (body.is_published, project_id),
+                (body.is_published, cc, project_id),
             )
             if cur.rowcount == 0:
                 raise HTTPException(status_code=404, detail="Project or stub layer not found")
@@ -5608,21 +5647,23 @@ class SoilProfileLimitUpdate(BaseModel):
 async def set_soil_profile_limit(
     project_id: str,
     body: SoilProfileLimitUpdate,
+    country_id: Optional[str] = None,
     current_user: dict = Depends(get_current_user),
 ):
     if body.profile_limit is not None and body.profile_limit <= 0:
         raise HTTPException(status_code=400, detail="profile_limit must be > 0 or null")
     with get_db() as conn:
         with conn.cursor() as cur:
+            cc = _require_project_country(cur, project_id, country_id)
             cur.execute(
                 """
                 UPDATE soil_data.mapset m
                 SET profile_limit = %s
                 FROM soil_data.project p
                 WHERE m.mapset_id = p.country_id || '-' || p.project_id
-                  AND p.project_id = %s
+                  AND p.country_id = %s AND p.project_id = %s
                 """,
-                (body.profile_limit, project_id),
+                (body.profile_limit, cc, project_id),
             )
             if cur.rowcount == 0:
                 raise HTTPException(status_code=404, detail="Project or stub mapset not found")
@@ -5638,21 +5679,23 @@ class SoilProfileOrderUpdate(BaseModel):
 async def set_soil_profile_order(
     project_id: str,
     body: SoilProfileOrderUpdate,
+    country_id: Optional[str] = None,
     current_user: dict = Depends(get_current_user),
 ):
     """Position of the project in the map view's Soil profiles panel
     (lower first, NULL last)."""
     with get_db() as conn:
         with conn.cursor() as cur:
+            cc = _require_project_country(cur, project_id, country_id)
             cur.execute(
                 """
                 UPDATE soil_data.mapset m
                 SET display_order = %s
                 FROM soil_data.project p
                 WHERE m.mapset_id = p.country_id || '-' || p.project_id
-                  AND p.project_id = %s
+                  AND p.country_id = %s AND p.project_id = %s
                 """,
-                (body.display_order, project_id),
+                (body.display_order, cc, project_id),
             )
             if cur.rowcount == 0:
                 raise HTTPException(status_code=404, detail="Project or stub mapset not found")
@@ -5668,21 +5711,23 @@ class SoilProfileActiveUpdate(BaseModel):
 async def set_soil_profile_active(
     project_id: str,
     body: SoilProfileActiveUpdate,
+    country_id: Optional[str] = None,
     current_user: dict = Depends(get_current_user),
 ):
     """Whether the project's layer starts ticked (visible) in the map view.
     Publishing is unaffected — the data stays available either way."""
     with get_db() as conn:
         with conn.cursor() as cur:
+            cc = _require_project_country(cur, project_id, country_id)
             cur.execute(
                 """
                 UPDATE soil_data.mapset m
                 SET active_default = %s
                 FROM soil_data.project p
                 WHERE m.mapset_id = p.country_id || '-' || p.project_id
-                  AND p.project_id = %s
+                  AND p.country_id = %s AND p.project_id = %s
                 """,
-                (body.active_default, project_id),
+                (body.active_default, cc, project_id),
             )
             if cur.rowcount == 0:
                 raise HTTPException(status_code=404, detail="Project or stub mapset not found")
@@ -5706,6 +5751,7 @@ MARKER_SHAPES = {"circle", "square", "triangle", "diamond", "star", "profile"}
 async def set_soil_profile_symbology(
     project_id: str,
     body: SoilProfileSymbologyUpdate,
+    country_id: Optional[str] = None,
     current_user: dict = Depends(get_current_user),
 ):
     """Per-project marker symbology for the map view (shape, size, colour,
@@ -5721,6 +5767,7 @@ async def set_soil_profile_symbology(
         raise HTTPException(status_code=400, detail="marker_opacity must be 0-1")
     with get_db() as conn:
         with conn.cursor() as cur:
+            cc = _require_project_country(cur, project_id, country_id)
             cur.execute(
                 """
                 UPDATE soil_data.mapset m
@@ -5728,10 +5775,10 @@ async def set_soil_profile_symbology(
                     marker_color = %s, marker_opacity = %s
                 FROM soil_data.project p
                 WHERE m.mapset_id = p.country_id || '-' || p.project_id
-                  AND p.project_id = %s
+                  AND p.country_id = %s AND p.project_id = %s
                 """,
                 (body.marker_shape, body.marker_size,
-                 body.marker_color, body.marker_opacity, project_id),
+                 body.marker_color, body.marker_opacity, cc, project_id),
             )
             if cur.rowcount == 0:
                 raise HTTPException(status_code=404, detail="Project or stub mapset not found")
@@ -5751,21 +5798,23 @@ class SoilProfileBlurUpdate(BaseModel):
 async def set_soil_profile_blur(
     project_id: str,
     body: SoilProfileBlurUpdate,
+    country_id: Optional[str] = None,
     current_user: dict = Depends(get_current_user),
 ):
     if body.spatial_blur_m is not None and body.spatial_blur_m < 0:
         raise HTTPException(status_code=400, detail="spatial_blur_m must be >= 0 or null")
     with get_db() as conn:
         with conn.cursor() as cur:
+            cc = _require_project_country(cur, project_id, country_id)
             cur.execute(
                 """
                 UPDATE soil_data.mapset m
                 SET spatial_blur_m = %s
                 FROM soil_data.project p
                 WHERE m.mapset_id = p.country_id || '-' || p.project_id
-                  AND p.project_id = %s
+                  AND p.country_id = %s AND p.project_id = %s
                 """,
-                (body.spatial_blur_m, project_id),
+                (body.spatial_blur_m, cc, project_id),
             )
             if cur.rowcount == 0:
                 raise HTTPException(status_code=404, detail="Project or stub mapset not found")
@@ -5781,6 +5830,7 @@ class SoilProfileLocationsOnlyUpdate(BaseModel):
 async def set_soil_profile_locations_only(
     project_id: str,
     body: SoilProfileLocationsOnlyUpdate,
+    country_id: Optional[str] = None,
     current_user: dict = Depends(get_current_user),
 ):
     """Share only profile locations (points) for this project — no observational
@@ -5788,15 +5838,16 @@ async def set_soil_profile_locations_only(
     federation); the points keep publishing via api.vw_api_profile."""
     with get_db() as conn:
         with conn.cursor() as cur:
+            cc = _require_project_country(cur, project_id, country_id)
             cur.execute(
                 """
                 UPDATE soil_data.mapset m
                 SET locations_only = %s
                 FROM soil_data.project p
                 WHERE m.mapset_id = p.country_id || '-' || p.project_id
-                  AND p.project_id = %s
+                  AND p.country_id = %s AND p.project_id = %s
                 """,
-                (body.locations_only, project_id),
+                (body.locations_only, cc, project_id),
             )
             if cur.rowcount == 0:
                 raise HTTPException(status_code=404, detail="Project or stub mapset not found")
@@ -5807,6 +5858,7 @@ async def set_soil_profile_locations_only(
 @app.delete("/api/layer/soil_profiles/{project_id}/profiles")
 async def delete_soil_profile_data(
     project_id: str,
+    country_id: Optional[str] = None,
     current_user: dict = Depends(get_current_admin_user),
 ):
     """Delete all soil-profile data for a project (keeping the project itself),
@@ -5814,9 +5866,7 @@ async def delete_soil_profile_data(
     dataset are removed too. Used by the Soil profiles tab Delete button."""
     with get_db() as conn:
         with conn.cursor(cursor_factory=RealDictCursor) as cur:
-            cc = _project_country_of(cur, project_id)
-            if not cc:
-                raise HTTPException(status_code=404, detail="Project not found")
+            cc = _require_project_country(cur, project_id, country_id)
             deleted = _delete_all_project_profiles(cur, cc, project_id)
             conn.commit()
     log_audit(current_user["user_id"], None, "soil_profiles_deleted",

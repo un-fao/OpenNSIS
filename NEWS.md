@@ -7,6 +7,19 @@ the change landed on `main`.
 
 ## December 2026
 
+### 2026-12-03 — Two projects with the same code no longer mix
+An instance whose country code was changed after its first projects were
+created can hold two projects with the same code, one under each country.
+The administration panel treated them as one:
+
+- Profiles ingested into one of them were filed under the other, and
+  **Delete** in the *Soil profiles* tab then reported success without
+  removing anything. Each project now keeps its own profiles, and Delete,
+  the publication settings, the symbology, the order, and the edit and
+  delete actions of the *Projects* tab act on the row that was clicked.
+- Ingesting a CSV file no longer fails when another project was fed from a
+  file of the same name.
+
 ### 2026-12-02 — Database tab: List and Form, editing section by section
 The **Database** tab is simpler, and harder to change by accident:
 
