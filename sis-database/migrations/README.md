@@ -129,5 +129,8 @@ volumes).
   with their plot / profile / element (`ON DELETE CASCADE`), profile
   photographs (`api.profile_photo`), and the `can_edit_data` permission on
   `api.user`.
+- `041_vw_observation_num.sql` — View `soil_data.vw_observation_num`: the
+  observations (property + method, unit, bounds) with the names of the
+  property and of the method next to their codes.
 
 Each file's own header holds the full rationale.

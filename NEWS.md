@@ -7,6 +7,14 @@ the change landed on `main`.
 
 ## December 2026
 
+### 2026-12-08 — Observations with their names, as a database view
+For those who work in the database directly: the new view
+`soil_data.vw_observation_num` lists the numeric observations (one row per
+soil property and analytical method, with unit and bounds) with the **name
+of the property and the name of the method** next to their codes. The
+table `soil_data.observation_num` itself only carries the codes. The view
+is read only. Needs migration `041`.
+
 ### 2026-12-03 — Two projects with the same code no longer mix
 An instance whose country code was changed after its first projects were
 created can hold two projects with the same code, one under each country.

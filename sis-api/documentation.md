@@ -624,6 +624,7 @@ Per-CSV provenance for the ETL pipeline. Each upload creates a row in `uploaded_
 ### Schemas & views in the data path
 
 - `soil_data.*` — domain tables (project, site, plot, profile, element, specimen, result_num, observation_num, property_num, procedure_num, unit_of_measure, unit_conversion)
+  - `soil_data.vw_observation_num` — read-only view of `observation_num` with the property name and the method name next to their codes (for database clients and exports)
 - `soil_data_upload.*` — ETL staging tables (one per CSV)
 - `spatial_metadata.country` — ISO country codes + names + `geom_centroid` + `geom_convexhull`
 - `api.vw_api_manifest` — manifest aggregation, filtered by published profiles
