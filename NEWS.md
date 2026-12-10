@@ -7,6 +7,30 @@ the change landed on `main`.
 
 ## December 2026
 
+### 2026-12-10 — Scanned paper maps are shown in their own colours
+Many countries hold their legacy soil maps as scans of the printed sheets:
+georeferenced pictures with three colour bands (red, green, blue). Until
+now every raster was treated as one band of values, so a scan was painted
+with the colour ramp of its soil property over the red band alone, and came
+out as a one-colour picture.
+
+A GeoTIFF with **3 or 4 bands of 8 bits** is now recognised as an image:
+
+- It is drawn in **true colour**, and smoothed when zoomed out so that
+  print, linework and the dot screens of printed maps stay readable.
+- It has **no legend** on the map and a click returns no value: the legend
+  is the one printed on the sheet. In the *Rasters* tab its legend cell
+  reads *RGB*, and it is not offered as an input of the raster calculator.
+- On upload it is no longer given a NoData value (black would have become
+  transparent), and the rules about NoData and the value range of the
+  property do not apply to it. A NoData value or an alpha band that the
+  file itself declares is respected.
+
+Upload a scan as any other raster, under the property it depicts (for
+instance a soil classification). Scans uploaded before this change are
+fixed by the update itself, without uploading them again. Needs migration
+`042`.
+
 ### 2026-12-08 — Observations with their names, as a database view
 For those who work in the database directly: the new view
 `soil_data.vw_observation_num` lists the numeric observations (one row per

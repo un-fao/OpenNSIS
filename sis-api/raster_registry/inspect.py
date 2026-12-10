@@ -16,6 +16,20 @@ import rasterio
 from rasterio.warp import transform_bounds
 
 
+def _is_rgb_image(src) -> bool:
+    """A picture rather than data: 3 (RGB) or 4 (RGBA) bands, all 8-bit —
+    typically a scanned paper map. The rest of the pipeline assumes one band
+    of values; an image is drawn in its own colours instead (the mapfile
+    generator soil_data.map() applies the same test to n_bands + data_type),
+    has no legend and no value to query."""
+    return src.count in (3, 4) and all(dt == "uint8" for dt in src.dtypes)
+
+
+def is_rgb_image(path: str) -> bool:
+    with rasterio.open(path) as src:
+        return _is_rgb_image(src)
+
+
 def ensure_nodata(path: str) -> Optional[float]:
     """If band 1 declares no NoData, assign a sensible one *in place* and return
     it; return None if the file already had one (then it's left untouched).
@@ -29,8 +43,14 @@ def ensure_nodata(path: str) -> Optional[float]:
     Only the -999 case rewrites pixels (block-wise, so memory stays bounded on
     large rasters); every other case just stamps the NoData tag. Single-band
     rasters (what the rest of the pipeline assumes) — band 1 only.
+
+    RGB images are left alone: in a picture every value is a colour (for
+    8-bit bands the sentinel would be 0, turning black ink transparent). A
+    NoData value the file itself declares is still honoured downstream.
     """
     with rasterio.open(path) as src:
+        if _is_rgb_image(src):
+            return None
         nd = src.nodatavals[0] if src.nodatavals else None
         if nd is not None and not (isinstance(nd, float) and math.isnan(nd)):
             return None                      # already declared — leave as-is
@@ -200,6 +220,7 @@ class RasterMetadata(BaseModel):
 
     # Driver / data
     n_bands: int
+    is_image: bool = False          # RGB(A) picture, e.g. a scanned paper map
     compression: Optional[str] = None
     distribution_format: Optional[str] = None
 
@@ -367,6 +388,7 @@ def inspect_geotiff(tif_path: str) -> RasterMetadata:
             spatial_reference=str(crs) if crs else None,
 
             n_bands=src.count,
+            is_image=_is_rgb_image(src),
             compression=compression,
             distribution_format=distribution_format,
 

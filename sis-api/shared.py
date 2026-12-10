@@ -108,6 +108,7 @@ class Layer(BaseModel):
     is_default: Optional[bool] = False
     keywords: Optional[List[str]] = None
     is_dst: Optional[bool] = False
+    is_image: Optional[bool] = False   # RGB(A) picture (scanned map): no legend, no pixel value
 
 class LayerCreate(BaseModel):
     project_id: Optional[str] = None

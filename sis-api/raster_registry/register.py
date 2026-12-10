@@ -143,8 +143,9 @@ def register_raster(
     # actually present in the raster (never min..max fill: sparse codings
     # like 11, 12, 111, 112 would invent classes that don't exist). Skipped
     # when the caller ships classes (DST recipes) or the mapset already has
-    # a legend (re-upload after the admin edited it).
-    if classes is None:
+    # a legend (re-upload after the admin edited it), and for RGB images,
+    # whose pixels are colours and not class codes.
+    if classes is None and not meta.is_image:
         with conn.cursor() as cur:
             cur.execute("""SELECT property_type FROM soil_data.mapped_property
                            WHERE mapped_property_id = %s""", (meta.property_id,))

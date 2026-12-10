@@ -1942,10 +1942,13 @@ class AdminDashboard {
     // Rules that depend on the Inspect result.
     const meta = this._rasterInspectMeta;
     const band = meta && meta.bands && meta.bands[0];
-    if (meta && (band == null || band.no_data_value == null)) {
+    // An RGB image (scanned map) holds colours, not values: it needs no
+    // NoData value and the property's value limits do not apply.
+    const isImage = !!(meta && meta.is_image);
+    if (meta && !isImage && (band == null || band.no_data_value == null)) {
       rules.push('raster has no NoData value defined');
     }
-    if (meta && band && this._rasterLimits
+    if (meta && !isImage && band && this._rasterLimits
         && this._rasterLimits.value_min != null
         && this._rasterLimits.value_max != null) {
       const span = this._rasterLimits.value_max - this._rasterLimits.value_min;
@@ -2030,7 +2033,7 @@ class AdminDashboard {
     if (!meta) { out.style.display = 'none'; out.innerHTML = ''; return; }
 
     const band = meta.bands && meta.bands[0];
-    const noDataBad = !!band && band.no_data_value == null;
+    const noDataBad = !meta.is_image && !!band && band.no_data_value == null;
 
     let minBad = false, maxBad = false;
     const lim = this._rasterLimits;
@@ -3431,6 +3434,8 @@ class AdminDashboard {
   }
 
   _legendSwatchHtml(layer, id) {
+    // A scanned map (RGB image) is drawn in its own colours: no legend to edit.
+    if (layer.is_image) return 'RGB';
     const cat = layer.property_type === 'categorical' || layer.custom_classes;
     if (cat && layer.legend_classes && layer.legend_classes.length) {
       const n = layer.legend_classes.length;

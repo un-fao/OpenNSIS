@@ -939,6 +939,36 @@ async def delete_layer(layer_id: str, current_user: dict = Depends(get_current_a
 
 MAPFILE_DST_DATA_RE = re.compile(r'^(\s*DATA ".*\.r[0-9a-f]+\.tif")\s*$', re.M)
 
+@app.on_event("startup")
+def _ensure_image_mapfiles():
+    """Migration 042 regenerates soil_data.layer.map for RGB image rasters
+    (scanned maps: no CLASS, drawn in their own colours), but only the API
+    can write the file MapServer reads. Re-export the ones on disk that
+    still carry the single-band colour ramp."""
+    try:
+        with get_db() as conn:
+            with conn.cursor() as cur:
+                cur.execute("""SELECT layer_id FROM soil_data.layer
+                               WHERE map IS NOT NULL AND n_bands IN (3, 4)
+                                 AND data_type = 'uint8'
+                                 AND map NOT LIKE '%%END # CLASS%%'""")
+                ids = [r[0] for r in cur.fetchall()]
+                done = 0
+                for layer_id in ids:
+                    path = os.path.join("/srv/rasters", f"{layer_id}.map")
+                    try:
+                        with open(path, "r", encoding="utf-8") as f:
+                            stale = "END # CLASS" in f.read()
+                    except OSError:
+                        stale = True
+                    if stale and _export_mapfile_from_db(cur, layer_id):
+                        done += 1
+        if done:
+            log.info("startup: %d image raster mapfile(s) re-exported in true colour", done)
+    except Exception:
+        log.exception("startup: could not re-export image raster mapfiles")
+
+
 def _export_mapfile_from_db(cur, layer_id: str) -> bool:
     """Dump soil_data.layer.map to /srv/rasters/<id>.map, preserving a
     DST-versioned DATA line already present on disk (the DB text only knows
@@ -1216,6 +1246,8 @@ async def get_all_layers(current_user: dict = Depends(get_current_user)):
                   mp.start_color, mp.end_color,
                   COALESCE(mp.num_intervals, 10) AS num_intervals,
                   mp.property_type,
+                  -- RGB(A) picture (scanned map): drawn in its own colours
+                  COALESCE(l.n_bands IN (3, 4) AND l.data_type = 'uint8', FALSE) AS is_image,
                   COALESCE(m.custom_classes, FALSE) AS custom_classes,
                   l.default_opacity,
                   l.display_order,
@@ -1253,7 +1285,8 @@ async def get_all_layers(current_user: dict = Depends(get_current_user)):
                         "color": c["color"],
                     })
             for r in rows:
-                r["legend_classes"] = classes_by_mapset.get(r.get("mapset_id")) or None
+                r["legend_classes"] = (None if r.get("is_image")
+                                       else classes_by_mapset.get(r.get("mapset_id")) or None)
 
     map_dir = "/etc/mapserver"
     for r in rows:
@@ -1376,6 +1409,8 @@ async def get_published_layers(
                   l.is_default,
                   l.stats_minimum, l.stats_maximum, l.no_data_value,
                   mp.property_type,
+                  -- RGB(A) picture (scanned map): no legend, no pixel value
+                  COALESCE(l.n_bands IN (3, 4) AND l.data_type = 'uint8', FALSE) AS is_image,
                   COALESCE(m.custom_classes, FALSE) AS custom_classes,
                   l.default_opacity,
                   l.display_order,
@@ -1443,6 +1478,7 @@ async def get_published_layers(
             "unit_of_measure_id": r.get("unit_of_measure_id"),
             "keywords": r.get("keywords"),
             "is_dst": bool(r.get("is_dst")),
+            "is_image": bool(r.get("is_image")),
             "stats_minimum": r.get("stats_minimum"),
             "stats_maximum": r.get("stats_maximum"),
             "no_data_value": r.get("no_data_value"),
@@ -1450,11 +1486,13 @@ async def get_published_layers(
             "default_opacity": r.get("default_opacity"),
             "display_order": r.get("display_order"),
             "property_type": r.get("property_type"),
-            "legend_classes": classes_by_mapset.get(r.get("mapset_id")) or None,
+            # A picture carries its own colours: no classes, no legend image.
+            "legend_classes": (None if r.get("is_image")
+                               else classes_by_mapset.get(r.get("mapset_id")) or None),
             "metadata_url": metadata_url,
             "download_url": f"{download_base}{layer_id}.tif",
             "get_map_url": get_map,
-            "get_legend_url": get_legend,
+            "get_legend_url": None if r.get("is_image") else get_legend,
             "get_feature_info_url": get_feature_info,
         })
     log_audit(None, api_client['api_client_id'], "published_layers_accessed",
@@ -6347,6 +6385,8 @@ async def list_dst_inputs(current_user: dict = Depends(get_current_user)):
                 LEFT JOIN soil_data.mapset m ON m.mapset_id = l.mapset_id
                 WHERE l.is_published = TRUE
                   AND m.spatial_representation_type_code = 'grid'
+                  -- RGB images (scanned maps) hold colours, not values
+                  AND NOT COALESCE(l.n_bands IN (3, 4) AND l.data_type = 'uint8', FALSE)
                 ORDER BY l.display_order NULLS LAST, l.layer_id
             """)
             return cur.fetchall()

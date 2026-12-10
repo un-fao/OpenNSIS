@@ -716,7 +716,8 @@ function createLayerItem(layer, shortLabel) {
   const baseName = ym ? ym[1] : layer.property_name;
   const year = layer.year || (ym && ym[2]);
   const stats = layer.dimension_stats === 'X' ? null : layer.dimension_stats;
-  const dims = [year, layer.dimension, stats, layer.unit_of_measure_id]
+  // A scanned map (RGB image) has no depth, statistic or unit worth showing.
+  const dims = (layer.is_image ? [year] : [year, layer.dimension, stats, layer.unit_of_measure_id])
     .filter(Boolean).join(', ');
   const layerName = dims ? `${baseName} (${dims})` : layer.property_name;
 
@@ -907,7 +908,9 @@ function createWMSLayer(layerConfig) {
       tileLoadFunction: loadWmsTile,
       // Between zoom levels the browser scales the tiles: it must repeat
       // pixels, never blend neighbours into colours the legend does not have.
-      interpolate: false,
+      // A scanned map (RGB image) is a picture with no legend: smoothing it
+      // keeps print and linework readable.
+      interpolate: !!layerConfig.is_image,
       // A fade-in would show through a semi-transparent layer as flicker.
       transition: 0
     })
@@ -1640,6 +1643,8 @@ async function showRasterInfo(evt, popup) {
   // in the recipe, its value at the clicked pixel, and the reclassification.
   const activeId = activeLayer.get('layerId');
   const activeConfig = currentLayers[activeId];
+  // A scanned map (RGB image) holds colours, not values: nothing to report.
+  if (activeConfig && activeConfig.is_image) { popup.setPosition(undefined); return; }
   if (activeConfig && activeConfig.is_dst) {
     await showDstPixelInfo(evt, popup, activeId, activeConfig);
     return;
@@ -1739,7 +1744,7 @@ function classKeywordsAvailable(cfg) {
   if (!cls) return [];
   const found = new Set();
   allRasterConfigs.forEach(l => {
-    if (l.is_dst || l.project_name !== cfg.project_name) return;
+    if (l.is_dst || l.is_image || l.project_name !== cfg.project_name) return;
     const kws = layerKeywordsLc(l);
     if (!kws.includes(cls)) return;
     kws.forEach(k => { if (!SPC_HIDDEN_KEYWORDS.has(k)) found.add(k); });
@@ -1754,7 +1759,7 @@ function classKeywordsAvailable(cfg) {
 function propsForKeyword(cfg, kw) {
   const out = new Set();
   allRasterConfigs.forEach(l => {
-    if (l.is_dst || l.project_name !== cfg.project_name) return;
+    if (l.is_dst || l.is_image || l.project_name !== cfg.project_name) return;
     if (layerKeywordsLc(l).includes(kw)) out.add(rasterBaseAndYear(l).base);
   });
   return out;
@@ -1865,7 +1870,7 @@ async function showDepthProfileInfo(evt, popup, activeConfig) {
   const { base, year } = rasterBaseAndYear(activeConfig);
   const activeYearS = String(year || '');
   const familyAll = allRasterConfigs.filter(l => {
-    if (l.is_dst) return false;
+    if (l.is_dst || l.is_image) return false;
     if (l.project_name !== activeConfig.project_name) return false;
     return rasterBaseAndYear(l).base === base;
   });
@@ -1998,7 +2003,7 @@ async function showPropsGroupInfo(evt, popup, activeConfig, groupTitle, memberFn
   // keyword pills (the last visible year can never be hidden).
   const grpYearSet = new Set();
   allRasterConfigs.forEach(l => {
-    if (l.is_dst || l.project_name !== activeConfig.project_name) return;
+    if (l.is_dst || l.is_image || l.project_name !== activeConfig.project_name) return;
     if (!memberFn(l)) return;
     const y = String(rasterBaseAndYear(l).year || '');
     if (y) grpYearSet.add(y);
@@ -2013,7 +2018,7 @@ async function showPropsGroupInfo(evt, popup, activeConfig, groupTitle, memberFn
   const propOrder = Object.create(null);   // base -> stable colour/order index
   const byDepth = Object.create(null);     // key -> { key, depth, rawDim, props: {base: {byYear}} }
   allRasterConfigs.forEach(l => {
-    if (l.is_dst || l.project_name !== activeConfig.project_name) return;
+    if (l.is_dst || l.is_image || l.project_name !== activeConfig.project_name) return;
     if (!memberFn(l)) return;
     const { base } = rasterBaseAndYear(l);
     const yr = String(rasterBaseAndYear(l).year || '');

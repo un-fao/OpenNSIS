@@ -328,6 +328,8 @@ The Projects tab. Listing needs any login; deleting is admin-only.
 The Upload GeoTIFF flow (COG conversion, mapfile generation, ISO 19139
 record, pyCSW load) and the legend editors.
 
+A GeoTIFF with 3 or 4 bands of 8 bits is treated as an RGB image (typically a scanned paper map): no NoData value is assigned, its mapfile has no colour classes (true colour, `RESAMPLE=AVERAGE`), `/api/layer` returns it with `is_image: true` and without legend, and it is left out of `/api/dst/inputs`. Every other raster is read as one band of values (band 1).
+
 | Method | Path                                           | Auth      | Description                                      |
 | ------ | ---------------------------------------------- | --------- | ------------------------------------------------ |
 | POST   | `/api/raster/inspect`                          | JWT       | Inspect a GeoTIFF — multipart `file` or a `path` inside the sis-web-services volume |

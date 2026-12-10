@@ -132,5 +132,9 @@ volumes).
 - `041_vw_observation_num.sql` — View `soil_data.vw_observation_num`: the
   observations (property + method, unit, bounds) with the names of the
   property and of the method next to their codes.
+- `042_rgb_image_rasters.sql` — Scanned paper maps: a raster with 3 or 4
+  bands of 8 bits is an RGB image, and `soil_data.map()` writes it a mapfile
+  without colour classes (drawn in its own colours, averaged resampling).
+  Single-band rasters are generated as before.
 
 Each file's own header holds the full rationale.
