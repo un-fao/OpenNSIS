@@ -136,5 +136,8 @@ volumes).
   bands of 8 bits is an RGB image, and `soil_data.map()` writes it a mapfile
   without colour classes (drawn in its own colours, averaged resampling).
   Single-band rasters are generated as before.
+- `043_none_vegetation_crop.sql` — A *None* category at the top of the
+  vegetation and crop lists (additions of OpenNSIS: not in the FAO Guidelines
+  for Soil Description 2006 nor in GloSIS, so they carry no `uri`).
 
 Each file's own header holds the full rationale.
