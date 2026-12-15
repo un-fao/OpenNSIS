@@ -139,5 +139,8 @@ volumes).
 - `043_none_vegetation_crop.sql` — A *None* category at the top of the
   vegetation and crop lists (additions of OpenNSIS: not in the FAO Guidelines
   for Soil Description 2006 nor in GloSIS, so they carry no `uri`).
+- `044_withdraw_none_vegetation_crop.sql` — Withdraws the two *None*
+  categories of 043: the descriptive code lists follow the FAO Guidelines for
+  Soil Description 2006 strictly, and Tables 9 and 11 have no such code.
 
 Each file's own header holds the full rationale.

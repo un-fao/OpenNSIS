@@ -7,13 +7,13 @@ the change landed on `main`.
 
 ## December 2026
 
-### 2026-12-15 — "None" for vegetation and crops in the field description
-The vegetation and crop lists of the soil description come from the FAO
-Guidelines for Soil Description (2006) and have no value for a site without
-vegetation or without crops, so such a site could only be left empty, which
-reads as "not described". Both lists now start with **None**. The two values
-are additions of OpenNSIS: they are not part of the Guidelines nor of GloSIS
-(migration 043).
+### 2026-12-15 — Vegetation and crop lists follow the Guidelines strictly
+A *None* value was added to the vegetation and crop lists of the field
+description earlier the same day (migration 043) and withdrawn again
+(migration 044): the lists follow the FAO Guidelines for Soil Description
+(2006) strictly, and Tables 9 (crops) and 11 (vegetation) have no such code.
+A site without vegetation or without crops is left without a value, as
+before. Nothing changes for an instance that had not updated in between.
 
 ### 2026-12-10 — Scanned paper maps are shown in their own colours
 Many countries hold their legacy soil maps as scans of the printed sheets:
