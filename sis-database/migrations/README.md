@@ -142,5 +142,9 @@ volumes).
 - `044_withdraw_none_vegetation_crop.sql` — Withdraws the two *None*
   categories of 043: the descriptive code lists follow the FAO Guidelines for
   Soil Description 2006 strictly, and Tables 9 and 11 have no such code.
+- `045_structure_type_root_size_water_status.sql` — Three horizon code lists
+  of the FAO Guidelines for Soil Description 2006 that GloSIS does not carry:
+  structure type (Table 49), roots size (Table 79) and soil-water status
+  (Table 57). Codes, names and order as printed; no `uri` (not in GloSIS).
 
 Each file's own header holds the full rationale.

@@ -7,6 +7,23 @@ the change landed on `main`.
 
 ## December 2026
 
+### 2026-12-15 — Structure type, root size and soil-water status in the field description
+Three properties of the FAO Guidelines for Soil Description (2006) were
+missing from the description of a horizon, because the GloSIS code lists the
+database is built from do not include them. They can now be recorded in the
+*Database* tab, per horizon:
+
+- **Structure type** (Table 49, 23 codes, from *RS Rock structure* to
+  *LU Lumpy*), next to structure grade and size.
+- **Roots size** (Table 79: very fine, fine, medium, coarse, and the three
+  combined codes), next to roots abundance.
+- **Soil-water status** (Table 57: very dry, dry, slightly moist, moist,
+  wet, very wet).
+
+The lists follow the Guidelines strictly: codes, names and order are the
+ones printed in the tables. Table 57 prints no codes, so the name is used
+(migration 045).
+
 ### 2026-12-15 — Vegetation and crop lists follow the Guidelines strictly
 A *None* value was added to the vegetation and crop lists of the field
 description earlier the same day (migration 043) and withdrawn again
