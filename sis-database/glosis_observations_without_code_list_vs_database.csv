@@ -1,0 +1,20 @@
+Observation,Data type,Related to,In the database?,What the database has instead,In the Guidelines for Soil Description 2006?,Where in the Guidelines
+"Colour dry, colour moist, mottles colour","Munsell colour (hue, value, chroma, compounded notation)",Layer / Horizon,No,Nothing,Yes,"Sections ""Soil colour (matrix)"" (Munsell hue, value and chroma, moist and where possible dry) and ""Colour of mottles"" (general terms corresponding to the Munsell charts)"
+"Texture, texture field class, texture lab class",text,Layer / Horizon,No,"Laboratory sand, silt and clay fractions (numbers), and a code list for sand subclasses only",Partly,Field texture class: Table 25 (key to the soil textural classes). No laboratory texture class
+"Dry consistency, moist consistency, wet plasticity",text,Layer / Horizon,Not as text,"Code lists: consistence dry (9 values), consistence moist (6), plasticity (6), plus stickiness (6)","Yes, as code lists","Tables 53 (consistence when dry), 54 (consistence when moist) and 56 (plasticity)"
+Mineral concentrations abundance,text,Layer / Horizon,Not as text,Code list: mineral concentrations by volume (7 values),"Yes, as a code list","Table 73 (abundance of mineral concentrations, by volume)"
+Infiltration rate class,text,Layer / Horizon,No,Nothing,No,
+"Mottles presence, roots presence",yes / no,Layer / Horizon,Not as yes / no,"The abundance lists for mottles and roots each include ""None""",Not as yes / no,"Tables 32 (abundance of mottles) and 80 (abundance of roots), each with a class for none"
+Infiltration rate,"decimal, cm/h",Layer / Horizon,No,"Nearest is hydraulic conductivity (cm/h, 7 methods, one of them double ring)",No,
+Moisture content,"number, m³ per 100 m³",Layer / Horizon,No,"Soil-water status code list (Guidelines for Soil Description 2006, Table 57; migration 045)",Not as a number,"Table 57 (soil-water status, six classes from very dry to very wet)"
+"Soil classification (with FAO, WRB and USDA variants)",text,Profile,Not as an observation,"The soil typological unit tables can hold a classification scheme, version and name per profile; they are empty and the application does not use them",Yes,"Chapter 5, ""Genetic and systematic interpretation - soil classification"" (World Reference Base); the FAO legend and Soil Taxonomy are only mentioned in the introduction"
+Rootable depth class,text,Profile,No,Nothing,No,
+"Soil depth, depth to bedrock, rootable depth, sampled depth","integer, cm",Profile,No,Only the upper and lower depth of each horizon,No,Only the depth limits of each horizon
+"Slope orientation class, Köppen class",text,Site and Plot,No,"Nothing (a ""Köppen-Geiger"" procedure entry exists, but no property uses it)",Partly,"Slope orientation: compass codes (N, E, S, W, for example SSW) in the section ""Slope gradient and orientation"". No Köppen class; the section on climate asks for climate data and the soil climate regimes of Table 3"
+Slope gradient,"decimal, %",Site and Plot,Not as a number,Code list: slope gradient class (10 values),Yes,"Table 7 (slope gradient classes, in percent)"
+Slope orientation,"integer, degrees",Site and Plot,No,Nothing,Not as degrees,Recorded as a compass direction (see slope orientation class)
+"Land-use cover: grass, forest, shrubs, bare, paved","integer, %",Site and Plot,No,"Land-use class list (type of use, not percentage cover)",No,Table 8 classifies the type of land use; the vegetation section only says that canopy cover may be recorded
+Groundwater depth,"decimal, cm",Site and Plot,No,Nothing,No,
+Tree density,"integer, no unit given",Site and Plot,No,Nothing,No,The vegetation section only says that the height of trees or canopy cover may be recorded
+Soil carbon density,"decimal, no unit given",Plot,No,"Organic carbon content (g/kg), which is not a density",No,
+Salt presence,yes / no,Surface,Not as yes / no,"Salt cover list on the surface includes ""None""",Not as yes / no,Table 22 (salt at the surface: cover and thickness)
