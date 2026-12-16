@@ -39,6 +39,14 @@ PHOTO_MAX_DIM = 1800                 # px, longest side after re-encode
 PHOTO_THUMB_DIM = 420
 PHOTO_MAX_PER_PLOT = 30
 
+REMARKS_MAX = 4000                   # characters, free-text remarks
+# name in the API → (column of soil_data.specimen, longest value)
+SPECIMEN_FIELDS = {
+    "sample_field_id": ("sample_field_id", 100),
+    "sample_lab_id": ("sample_lab_id", 100),
+    "sample_remarks": ("remarks", REMARKS_MAX),
+}
+
 PLOT_SORTS = {
     "plot_code": "pl.plot_code",
     "plot_id": "pl.plot_id",
@@ -470,7 +478,7 @@ def _attach_element_results(cur, ids, by_id):
     """Fill num / desc / sample ids on element dicts. An element's values
     come from all its specimens; where two specimens carry the same
     observation the first specimen wins (the ingest creates one)."""
-    cur.execute("""SELECT specimen_id, element_id, sample_field_id, sample_lab_id
+    cur.execute("""SELECT specimen_id, element_id, sample_field_id, sample_lab_id, remarks
                    FROM soil_data.specimen WHERE element_id = ANY(%s)
                    ORDER BY specimen_id""", (ids,))
     seen = set()
@@ -480,6 +488,7 @@ def _attach_element_results(cur, ids, by_id):
         seen.add(s["element_id"])
         by_id[s["element_id"]]["sample_field_id"] = s["sample_field_id"]
         by_id[s["element_id"]]["sample_lab_id"] = s["sample_lab_id"]
+        by_id[s["element_id"]]["sample_remarks"] = s["remarks"]
     cur.execute("""SELECT s.element_id, r.observation_num_id, r.value, r.censored
                    FROM soil_data.result_num r
                    JOIN soil_data.specimen s ON s.specimen_id = r.specimen_id
@@ -498,7 +507,8 @@ def _load_record(cur, plot_id: int) -> Optional[dict]:
     cur.execute("""
         SELECT pl.plot_id, pl.site_id, pl.plot_code, pl.type, pl.sampling_date,
                pl.altitude, pl.positional_accuracy,
-               ST_X(pl.geom) AS longitude, ST_Y(pl.geom) AS latitude
+               ST_X(pl.geom) AS longitude, ST_Y(pl.geom) AS latitude,
+               pl.location, pl.map_sheet_id, pl.remarks
         FROM soil_data.plot pl WHERE pl.plot_id = %s
     """, (plot_id,))
     rec = cur.fetchone()
@@ -532,7 +542,11 @@ def _load_record(cur, plot_id: int) -> Optional[dict]:
                     (pr["profile_id"],))
         for d in cur.fetchall():
             pr["desc"][d["property_desc_id"]] = d["category_desc_id"]
-        cur.execute("""SELECT element_id, profile_id, horizon, upper_depth, lower_depth, type
+        cur.execute("""SELECT system, version, name
+                       FROM soil_data.profile_classification WHERE profile_id = %s
+                       ORDER BY lower(system), version""", (pr["profile_id"],))
+        pr["classifications"] = cur.fetchall()
+        cur.execute("""SELECT element_id, profile_id, horizon, upper_depth, lower_depth, type, remarks
                        FROM soil_data.element WHERE profile_id = %s
                        ORDER BY upper_depth, lower_depth, element_id""",
                     (pr["profile_id"],))
@@ -543,6 +557,7 @@ def _load_record(cur, plot_id: int) -> Optional[dict]:
             e["desc"] = {}
             e["sample_field_id"] = None
             e["sample_lab_id"] = None
+            e["sample_remarks"] = None
             by_id[e["element_id"]] = e
         if els:
             _attach_element_results(cur, list(by_id), by_id)
@@ -628,7 +643,8 @@ def _plot_values(cur, plot_id: Optional[int], site_id: str, values: dict) -> dic
     """Validated column → value for a plot insert/update. Longitude and
     latitude travel together and come back as 'geom' (lon, lat) or None."""
     unknown = set(values) - {"plot_code", "type", "sampling_date", "altitude",
-                             "positional_accuracy", "longitude", "latitude"}
+                             "positional_accuracy", "longitude", "latitude",
+                             "location", "map_sheet_id", "remarks"}
     if unknown:
         raise _Bad(f"Unknown field: {', '.join(sorted(unknown))}")
     out = {}
@@ -649,6 +665,12 @@ def _plot_values(cur, plot_id: Optional[int], site_id: str, values: dict) -> dic
     if "positional_accuracy" in values:
         out["positional_accuracy"] = _integer(values["positional_accuracy"],
                                               "Positional accuracy", 0, 30000)
+    if "location" in values:
+        out["location"] = _text(values["location"], "Location", 300)
+    if "map_sheet_id" in values:
+        out["map_sheet_id"] = _text(values["map_sheet_id"], "Map sheet", 100)
+    if "remarks" in values:
+        out["remarks"] = _text(values["remarks"], "Remarks", REMARKS_MAX)
     if "longitude" in values or "latitude" in values:
         lon, lat = values.get("longitude"), values.get("latitude")
         if plot_id is not None and ("longitude" not in values or "latitude" not in values):
@@ -697,12 +719,14 @@ def _write_plot(cur, plot_id: int, values: dict):
 
 
 def _element_values(current: dict, values: dict) -> dict:
-    unknown = set(values) - {"horizon", "upper_depth", "lower_depth", "type"}
+    unknown = set(values) - {"horizon", "upper_depth", "lower_depth", "type", "remarks"}
     if unknown:
         raise _Bad(f"Unknown field: {', '.join(sorted(unknown))}")
     out = {}
     if "horizon" in values:
         out["horizon"] = _text(values["horizon"], "Horizon designation", 40)
+    if "remarks" in values:
+        out["remarks"] = _text(values["remarks"], "Remarks", REMARKS_MAX)
     if "type" in values:
         out["type"] = _choice(values["type"], "Type", ELEMENT_TYPES, nullable=False)
     if "upper_depth" in values:
@@ -733,11 +757,11 @@ def _write_element(cur, element_id: int, values: dict):
 
 
 def _write_specimen(cur, element_id: int, values: dict):
-    unknown = set(values) - {"sample_field_id", "sample_lab_id"}
+    unknown = set(values) - set(SPECIMEN_FIELDS)
     if unknown:
         raise _Bad(f"Unknown field: {', '.join(sorted(unknown))}")
     _require(cur, "soil_data.element", "element_id", element_id, "Horizon")
-    vals = {k: _text(v, k, 100) for k, v in values.items()}
+    vals = {SPECIMEN_FIELDS[k][0]: _text(v, k, SPECIMEN_FIELDS[k][1]) for k, v in values.items()}
     if not vals:
         return
     specimen_id = _first_specimen(cur, element_id, create=any(v is not None for v in vals.values()))
@@ -769,6 +793,25 @@ def _write_desc(cur, level: str, object_id: int, property_id: str, category_id):
         ON CONFLICT ({key}, property_desc_id)
         DO UPDATE SET category_desc_id = EXCLUDED.category_desc_id
     """, (object_id, property_id, category_id))
+
+
+def _write_classification(cur, profile_id: int, system, version, name):
+    """One classification of a profile, identified by system + version.
+    An empty name removes it."""
+    _require(cur, "soil_data.profile", "profile_id", profile_id, "Profile")
+    system = _text(system, "Classification system", 100, nullable=False)
+    version = _text(version, "Version", 100, nullable=False)
+    name = _text(name, "Name", 300)
+    if name is None:
+        cur.execute("""DELETE FROM soil_data.profile_classification
+                       WHERE profile_id = %s AND system = %s AND version = %s""",
+                    (profile_id, system, version))
+        return
+    cur.execute("""
+        INSERT INTO soil_data.profile_classification (profile_id, system, version, name)
+        VALUES (%s, %s, %s, %s)
+        ON CONFLICT (profile_id, system, version) DO UPDATE SET name = EXCLUDED.name
+    """, (profile_id, system, version, name))
 
 
 def _write_num(cur, element_id: int, observation_id: int, value):
@@ -830,6 +873,9 @@ def _apply_change(cur, ch: dict):
                     str(ch.get("property_desc_id")), ch.get("category_desc_id"))
     elif kind == "num":
         _write_num(cur, int(ch["element_id"]), int(ch["observation_num_id"]), ch.get("value"))
+    elif kind == "classification":
+        _write_classification(cur, int(ch["profile_id"]), ch.get("system"),
+                              ch.get("version"), ch.get("name"))
     else:
         raise _Bad(f"Unknown change kind '{kind}'")
 
@@ -847,9 +893,11 @@ async def pdb_save(payload: dict, request: Request,
     Each change is one of
       {kind: plot,     plot_id,    values: {plot_code, type, sampling_date,
                                             altitude, positional_accuracy,
-                                            longitude, latitude}}
-      {kind: element,  element_id, values: {horizon, upper_depth, lower_depth, type}}
-      {kind: specimen, element_id, values: {sample_field_id, sample_lab_id}}
+                                            longitude, latitude,
+                                            location, map_sheet_id, remarks}}
+      {kind: element,  element_id, values: {horizon, upper_depth, lower_depth, type, remarks}}
+      {kind: specimen, element_id, values: {sample_field_id, sample_lab_id, sample_remarks}}
+      {kind: classification, profile_id, system, version, name | null (removes it)}
       {kind: desc,     level, object_id, property_desc_id, category_desc_id | null}
       {kind: num,      element_id, observation_num_id, value | null | "<LOD"}
     """

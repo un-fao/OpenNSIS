@@ -1452,6 +1452,18 @@ input:checked + .toggle-slider:before {
     border: 1px solid var(--color-border-strong); border-radius: 6px; background: var(--color-surface); color: var(--color-text);
 }
 .pdb-value { font-weight: 600; }
+.pdb-field-wide { grid-column: 1 / -1; }
+.pdb-field textarea {
+    width: 100%; box-sizing: border-box; padding: 5px 8px; font: inherit; font-size: var(--fs-sm); resize: vertical;
+    border: 1px solid var(--color-border-strong); border-radius: 6px; background: var(--color-surface); color: var(--color-text);
+}
+.pdb-pre { white-space: pre-wrap; font-weight: 500; }
+.pdb-clf { margin-top: var(--sp-4); }
+.pdb-clf-table { max-width: 640px; }
+.pdb-add-clf .pdb-clf-name { width: 240px; }
+.pdb-remarks { margin-top: var(--sp-3); }
+.pdb-hz-remarks { min-width: 160px; }
+.rp-remarks { white-space: pre-wrap; }
 .pdb-group + .pdb-group { margin-top: var(--sp-4); }
 .pdb-group h5, .pdb-block-title { margin: 0 0 var(--sp-2); font-size: var(--fs-xs); text-transform: uppercase; letter-spacing: 0.08em; color: var(--color-text-muted); border-bottom: 1px solid var(--color-border); padding-bottom: 3px; }
 .pdb-add-prop { margin-top: var(--sp-3); max-width: 320px; }

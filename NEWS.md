@@ -7,6 +7,24 @@ the change landed on `main`.
 
 ## December 2026
 
+### 2026-12-16 — Remarks, location and soil classification for profiles
+The *Database* tab had no place for what a surveyor writes in words, nor for
+the name of the soil. Both are now part of a profile:
+
+- **Location, map sheet and remarks** in the *General* section: where the
+  profile is, in words; the topographic map sheet; and free remarks about the
+  site.
+- **Soil classification**, also in *General*: one line per classification
+  system, with the system, its version and the name of the soil. A profile
+  can have several, for example *FAO 1990*, *WRB 2006* and a local name. All
+  three are required; for a local name write *local* as system and version.
+- **Remarks for each horizon**, below the horizon's description, and
+  **remarks for each sample**, as a column of the horizons table that shows
+  when there is something to show.
+
+All of these are plain text, typed as on the field sheet. They appear in the
+profile report as well. Applied by migration 047.
+
 ### 2026-12-16 — Site properties of the 1990 Guidelines for Soil Description
 Many soil surveys were described with the third edition of the FAO
 Guidelines for Soil Description (1990), or with a national manual that

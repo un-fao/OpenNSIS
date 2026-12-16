@@ -156,5 +156,13 @@ volumes).
   Codes, names and order as printed, except low gilgai (GL; the book prints
   GI twice) and the two intermediate drainage classes named in the text
   (WM, IP).
+- `047_profile_text_fields_classification.sql` — Free text and soil
+  classification for profiles. New text columns `plot.location`,
+  `plot.map_sheet_id`, `plot.remarks`, `element.remarks` and
+  `specimen.remarks`, and the table `soil_data.profile_classification`
+  (`profile_id`, `system`, `version`, `name`; primary key on the first
+  three), so one profile can carry its name in several systems (for example
+  FAO 1990, WRB 2006 and a local name). All three are compulsory; a local
+  name is recorded with `local` as system and as version.
 
 Each file's own header holds the full rationale.

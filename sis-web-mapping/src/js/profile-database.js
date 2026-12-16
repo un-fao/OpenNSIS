@@ -478,9 +478,13 @@ function field(label, inner, cls) {
 }
 
 function plotField(name, label, value, type, options) {
+  const wide = type === 'textarea' ? 'pdb-field-wide' : '';
   if (!editing('general')) {
     const shown = name === 'longitude' || name === 'latitude' ? fmtCoord(value) : (value ?? '');
-    return field(label, `<span class="pdb-value">${e(shown) || '<span class="pdb-empty">–</span>'}</span>`);
+    return field(label, `<span class="pdb-value${wide ? ' pdb-pre' : ''}">${e(shown) || '<span class="pdb-empty">–</span>'}</span>`, wide);
+  }
+  if (type === 'textarea') {
+    return field(label, `<textarea data-plot="${name}" rows="3">${e(value ?? '')}</textarea>`, wide);
   }
   if (options) {
     return field(label, `<select data-plot="${name}"><option value=""></option>${
@@ -488,6 +492,45 @@ function plotField(name, label, value, type, options) {
   }
   return field(label, `<input type="${type || 'text'}" data-plot="${name}" value="${e(value ?? '')}"${
     type === 'number' ? ' step="any"' : ''}>`);
+}
+
+// Soil classification: one row per system and version, any number per
+// profile. System and version identify a row; its name can be changed.
+const CLF_SYSTEMS = ['WRB', 'Soil Taxonomy', 'FAO', 'local'];
+function classificationBlock() {
+  const ed = editing('general');
+  const profiles = S.record.profiles;
+  const multi = profiles.length > 1;
+  const rows = profiles.flatMap((pr) => (pr.classifications || []).map((c) => ({ pr, c })));
+  if (!profiles.length || (!ed && !rows.length)) return '';
+  const key = (pr, c) => `data-pr="${pr.profile_id}" data-sys="${e(c.system)}" data-ver="${e(c.version)}"`;
+  const table = rows.length ? `
+    <table class="pdb-mini pdb-clf-table">
+      <thead><tr>
+        ${multi ? `<th>${t('a.db.profile')}</th>` : ''}
+        <th>${t('a.db.clsSystem')}</th><th>${t('a.db.clsVersion')}</th><th>${t('a.db.clsName')}</th>
+        ${ed ? '<th></th>' : ''}
+      </tr></thead>
+      <tbody>${rows.map(({ pr, c }) => `<tr>
+        ${multi ? `<td>${e(pr.profile_code || '')}</td>` : ''}
+        <td>${e(c.system)}</td>
+        <td>${e(c.version)}</td>
+        <td class="pdb-strong">${ed ? `<input type="text" data-clf-name ${key(pr, c)} value="${e(c.name)}">` : e(c.name)}</td>
+        ${ed ? `<td><button type="button" class="pdb-x" data-clf-del ${key(pr, c)} title="${t('a.delete')}">×</button></td>` : ''}
+      </tr>`).join('')}</tbody>
+    </table>` : '';
+  const adder = ed ? `
+    <div class="pdb-add-hz pdb-add-clf">
+      ${multi ? `<select id="pdb-clf-profile">${profiles.map((pr) =>
+        `<option value="${pr.profile_id}">${e(pr.profile_code || pr.profile_id)}</option>`).join('')}</select>` : ''}
+      <input type="text" id="pdb-clf-system" list="pdb-clf-systems" placeholder="${t('a.db.clsSystem')}">
+      <datalist id="pdb-clf-systems">${CLF_SYSTEMS.map((x) => `<option value="${e(x)}">`).join('')}</datalist>
+      <input type="text" id="pdb-clf-version" placeholder="${t('a.db.clsVersion')}">
+      <input type="text" id="pdb-clf-name" class="pdb-clf-name" placeholder="${t('a.db.clsName')}">
+      <button type="button" class="btn btn-sm" id="pdb-clf-add">${t('a.db.clsAdd')}</button>
+    </div>
+    <div class="pdb-hint">${t('a.db.clsHint')}</div>` : '';
+  return `<div class="pdb-clf"><h5 class="pdb-block-title">${t('a.db.classification')}</h5>${table}${adder}</div>`;
 }
 
 function descBlock(level, objectId, values) {
@@ -530,10 +573,18 @@ function descBlock(level, objectId, values) {
 // horizons table above, one column per property.
 function horizonPanel(el) {
   if (!el) return `<div class="pdb-empty">${t('a.db.noHorizons')}</div>`;
+  let remarks = '';
+  if (editing('horizons')) {
+    remarks = field(t('a.db.remarks'),
+      `<textarea data-elf="remarks" data-el="${el.element_id}" rows="2">${e(el.remarks ?? '')}</textarea>`, 'pdb-field-wide');
+  } else if (el.remarks) {
+    remarks = field(t('a.db.remarks'), `<span class="pdb-value pdb-pre">${e(el.remarks)}</span>`, 'pdb-field-wide');
+  }
   return `
     <div class="pdb-hz-panel">
       <h4>${e(el.horizon || t('a.db.horizon'))} <span class="pdb-muted">· ${e(depths(el))} · ${t('a.db.description')}</span></h4>
       ${descBlock('element', el.element_id, el.desc)}
+      ${remarks ? `<div class="pdb-remarks">${remarks}</div>` : ''}
     </div>`;
 }
 
@@ -556,6 +607,7 @@ function formColumns() {
     { key: 'type', label: t('a.db.type') },
     { key: 'sample_field_id', label: t('a.db.fieldId') },
     { key: 'sample_lab_id', label: t('a.db.labId') },
+    { key: 'sample_remarks', label: t('a.db.sampleRemarks') },
     ...ids.map((id) => ({ key: `n:${id}`, label: labels[id], sub: obsSub(id) })),
     { key: 'ndesc', label: t('a.db.nDescFull') },
   ];
@@ -571,6 +623,8 @@ function horizonsTable() {
   const allObs = formObsIds();
   const labels = obsLabels(allObs);
   const obsIds = allObs.filter((id) => show(`n:${id}`));
+  // Sample remarks: a column only where there is something to show or type.
+  const sampleRemarks = show('sample_remarks') && (ed || allElements().some((x) => x.sample_remarks));
   const numCell = (el, id) => {
     const v = el.num[id];
     return `<td class="pdb-num">${ed
@@ -594,6 +648,7 @@ function horizonsTable() {
       ${show('type') ? `<td>${typeCell}</td>` : ''}
       ${show('sample_field_id') ? `<td>${ed ? `<input type="text" data-spf="sample_field_id" data-el="${el.element_id}" value="${e(el.sample_field_id ?? '')}">` : e(el.sample_field_id ?? '')}</td>` : ''}
       ${show('sample_lab_id') ? `<td>${ed ? `<input type="text" data-spf="sample_lab_id" data-el="${el.element_id}" value="${e(el.sample_lab_id ?? '')}">` : e(el.sample_lab_id ?? '')}</td>` : ''}
+      ${sampleRemarks ? `<td class="pdb-hz-remarks">${ed ? `<input type="text" data-spf="sample_remarks" data-el="${el.element_id}" value="${e(el.sample_remarks ?? '')}">` : e(el.sample_remarks ?? '')}</td>` : ''}
       ${obsIds.map((id) => numCell(el, id)).join('')}
       ${show('ndesc') ? `<td class="pdb-num pdb-muted">${Object.keys(el.desc).length || ''}</td>` : ''}
       ${ed ? `<td><button type="button" class="pdb-x" data-del-el="${el.element_id}" title="${t('a.db.deleteHorizon')}">×</button></td>` : ''}
@@ -624,6 +679,7 @@ function horizonsTable() {
         ${show('type') ? `<th>${t('a.db.type')}</th>` : ''}
         ${show('sample_field_id') ? `<th>${t('a.db.fieldId')}</th>` : ''}
         ${show('sample_lab_id') ? `<th>${t('a.db.labId')}</th>` : ''}
+        ${sampleRemarks ? `<th>${t('a.db.sampleRemarks')}</th>` : ''}
         ${obsIds.map((id) => `<th class="pdb-num pdb-hz-obs" title="${e(obsFull(M.obs[id]))}">${e(labels[id])}<small>${e(M.obs[id].unit_of_measure_id)}</small></th>`).join('')}
         ${show('ndesc') ? `<th class="pdb-num" title="${t('a.db.nDescFull')}">${t('a.db.nDesc')}</th>` : ''}
         ${ed ? '<th></th>' : ''}
@@ -736,7 +792,11 @@ function renderForm() {
               ${plotField('latitude', t('a.db.lat'), r.latitude, 'number')}
               ${plotField('altitude', t('a.db.altitude'), r.altitude, 'number')}
               ${plotField('positional_accuracy', t('a.db.accuracy'), r.positional_accuracy, 'number')}
+              ${plotField('location', t('a.db.location'), r.location)}
+              ${plotField('map_sheet_id', t('a.db.mapSheet'), r.map_sheet_id)}
+              ${editing('general') || r.remarks ? plotField('remarks', t('a.db.remarks'), r.remarks, 'textarea') : ''}
             </div>
+            ${classificationBlock()}
           </div>
           <div class="pdb-head-map">
             <div id="pdb-map"></div>
@@ -853,6 +913,20 @@ function setSpecimenValue(elementId, name, value) {
   S.pending.set(key, ch);
   const el = allElements().find((x) => x.element_id === elementId);
   if (el) el[name] = value;
+}
+
+// name empty: the classification is removed.
+function setClassification(profileId, system, version, name) {
+  S.pending.set(`clf:${profileId}:${system}:${version}`, {
+    kind: 'classification', profile_id: profileId, system, version, name: name || null,
+  });
+  const pr = S.record.profiles.find((p) => p.profile_id === profileId);
+  if (!pr) return;
+  if (!pr.classifications) pr.classifications = [];
+  const i = pr.classifications.findIndex((c) => c.system === system && c.version === version);
+  if (!name) { if (i !== -1) pr.classifications.splice(i, 1); }
+  else if (i === -1) pr.classifications.push({ system, version, name });
+  else pr.classifications[i].name = name;
 }
 
 function descTarget(level, oid) {
@@ -1224,6 +1298,11 @@ function reportHtml(r, site) {
     [t('a.db.lat'), fmtCoord(r.latitude)],
     [t('a.db.altitude'), r.altitude],
     [t('a.db.accuracy'), r.positional_accuracy],
+    [t('a.db.location'), r.location],
+    [t('a.db.mapSheet'), r.map_sheet_id],
+    // "WRB 2006", and only "local" where system and version say the same.
+    ...r.profiles.flatMap((p) => (p.classifications || []).map((c) => [
+      c.system.toLowerCase() === c.version.toLowerCase() ? c.system : `${c.system} ${c.version}`, c.name])),
   ].filter(([, v]) => v !== null && v !== undefined && v !== '');
 
   const siteDesc = reportDescList('plot', r.desc.plot);
@@ -1233,11 +1312,12 @@ function reportHtml(r, site) {
   // Horizon descriptions, narrative style: one paragraph per horizon.
   const hzParas = els.map((el) => {
     const filled = M.byLevel.element.filter((p) => el.desc[p.id]);
-    if (!filled.length) return '';
+    if (!filled.length && !el.remarks) return '';
     const parts = groupProps('element', filled).map(([, list]) =>
       list.map((p) => `${e(p.name.toLowerCase())}: <b>${e(catShort(el.desc[p.id]).toLowerCase())}</b>`).join(', ')).join('; ');
     return `<p class="rp-hz"><span class="rp-hz-name">${e(el.horizon || '–')}</span>
-      <span class="rp-hz-depth">${e(depths(el))}</span> ${parts}.</p>`;
+      <span class="rp-hz-depth">${e(depths(el))}</span> ${parts ? `${parts}.` : ''}${
+      el.remarks ? ` <span class="rp-remarks">${e(el.remarks)}</span>` : ''}</p>`;
   }).filter(Boolean);
   // A heading never stays alone at the foot of a page: it is kept with the
   // first block that follows it.
@@ -1297,6 +1377,7 @@ function reportHtml(r, site) {
       </section>
 
       ${siteDesc ? `<section><h2>${t('a.db.site')}</h2>${siteDesc}</section>` : ''}
+      ${r.remarks ? `<section><h2>${t('a.db.remarks')}</h2><p class="rp-remarks">${e(r.remarks)}</p></section>` : ''}
       ${surfDesc || profDesc ? `<section><h2>${t('a.db.surface')}</h2>${surfDesc}${profDesc}</section>` : ''}
 
       ${els.length ? `<section class="rp-keep">
@@ -1551,6 +1632,23 @@ function wire(root) {
       } catch (err) { status(err.message, 'err'); }
       return;
     }
+    if (el.id === 'pdb-clf-add' && editing('general')) {
+      const get = (id) => document.getElementById(id).value.trim();
+      const pick = document.getElementById('pdb-clf-profile');
+      const profileId = pick ? Number(pick.value) : S.record.profiles[0].profile_id;
+      const [system, version, name] = [get('pdb-clf-system'), get('pdb-clf-version'), get('pdb-clf-name')];
+      if (!system || !version || !name) { status(t('a.db.clsNeedAll'), 'err'); return; }
+      setClassification(profileId, system, version, name);
+      status('');
+      renderForm();
+      return;
+    }
+    const clfDel = el.closest('[data-clf-del]');
+    if (clfDel && editing('general')) {
+      setClassification(Number(clfDel.dataset.pr), clfDel.dataset.sys, clfDel.dataset.ver, null);
+      renderForm();
+      return;
+    }
     if (el.id === 'pdb-add-col-btn') {
       const label = document.getElementById('pdb-add-obs').value.trim();
       const obs = M.observations.find((o) => obsFull(o) === label);
@@ -1605,6 +1703,12 @@ function wire(root) {
     if (!editing() || S.view !== 'form') return;
     if (el.dataset.plot) {
       setPlotValue(el.dataset.plot, el.value.trim() === '' ? null : el.value.trim());
+      markDirty();
+    } else if ('clfName' in el.dataset) {
+      // A classification keeps its name; the × button removes it.
+      const name = el.value.trim();
+      if (!name) { status(t('a.db.clsNeedAll'), 'err'); el.value = el.defaultValue; return; }
+      setClassification(Number(el.dataset.pr), el.dataset.sys, el.dataset.ver, name);
       markDirty();
     } else if (el.dataset.elf) {
       setElementValue(Number(el.dataset.el), el.dataset.elf, el.value.trim());
