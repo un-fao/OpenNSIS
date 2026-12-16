@@ -401,9 +401,11 @@ background with a live run log. All admin-only except the public listing.
 
 The soil profile data as stored: plots, profiles, horizons, analytical
 values and the descriptive results (`result_desc_plot` / `_surface` /
-`_profile` / `_element`), plus photographs. Reading needs a signed-in user;
-writing needs an administrator or an account with `can_edit_data`
-("editor" below). Implemented in `profile_db.py`.
+`_profile` / `_element`), plus the free-text fields, the soil
+classifications, the authors, the Munsell colour of each horizon and the
+photographs. Reading needs a signed-in user; writing needs an administrator
+or an account with `can_edit_data` ("editor" below). Implemented in
+`profile_db.py`.
 
 | Method | Path                                   | Auth      | Description                                   |
 | ------ | -------------------------------------- | --------- | ---------------------------------------------- |
@@ -411,8 +413,8 @@ writing needs an administrator or an account with `can_edit_data`
 | GET    | `/api/pdb/plots?project_id=&country_id=&q=&limit=&offset=&sort=&dir=` | JWT | One row per profile, with site / surface / profile description |
 | GET    | `/api/pdb/elements?project_id=&country_id=&q=&limit=&offset=` | JWT | One row per horizon, with analytical values and description |
 | GET    | `/api/pdb/record?…&offset=` or `&plot_id=` | JWT   | The profile at a position of the selection (form navigator) |
-| GET    | `/api/pdb/plots/{plot_id}`             | JWT       | One profile in full                            |
-| POST   | `/api/pdb/save`                        | editor    | A list of changes (`plot`, `element`, `specimen`, `desc`, `num`) applied in one transaction |
+| GET    | `/api/pdb/plots/{plot_id}`             | JWT       | One profile in full, as `{"record": …}` (see below) |
+| POST   | `/api/pdb/save`                        | editor    | A list of changes (`{"changes": [...]}`, kinds below) applied in one transaction |
 | POST   | `/api/pdb/plots`                       | editor    | New profile in a project (`project_id`, and `country_id` when the code exists under two countries) |
 | DELETE | `/api/pdb/plots/{plot_id}`             | JWT-admin | Delete a profile with everything under it      |
 | POST   | `/api/pdb/plots/{plot_id}/elements`    | editor    | Add a horizon / layer                          |
@@ -421,6 +423,45 @@ writing needs an administrator or an account with `can_edit_data`
 | GET    | `/api/pdb/photos/{photo_id}?size=thumb\|full` | JWT | The image                                   |
 | PATCH / DELETE | `/api/pdb/photos/{photo_id}`   | editor    | Caption / order, delete                        |
 | PATCH  | `/api/users/{user_id}/data-editor?can_edit_data=` | JWT-admin | Grant or revoke the data editor permission |
+
+**The record.** `GET /api/pdb/plots/{plot_id}` returns the plot with its
+fields (`plot_code`, `type`, `sampling_date`, `altitude`,
+`positional_accuracy`, `longitude`, `latitude`, `location`, `map_sheet_id`,
+`remarks`), its `projects`, its `authors` (name and organisations) and the
+`author_options` they can be chosen from (the people listed under the
+project), the description at site and surface level (`desc.plot`,
+`desc.surface`: property → category), the `photos`, and its `profiles`. Each
+profile carries its own description, its `classifications` (`system`,
+`version`, `name`) and its `elements`; each element (horizon or layer)
+carries depths, designation, `remarks`, sample identifiers and
+`sample_remarks`, its description, its analytical values and its `colour`
+(`{"moist": "10YR 3/2", "dry": "10YR 5/3"}`, only the conditions recorded).
+
+**Changes.** `POST /api/pdb/save` takes `{"changes": [...]}`. All changes are
+applied in one transaction: if one is refused (HTTP 400 with the reason),
+none is written. An empty value removes what was stored.
+
+| `kind`           | Fields                                              | Writes |
+| ---------------- | --------------------------------------------------- | ------ |
+| `plot`           | `plot_id`, `values` (any of the plot fields above)  | `soil_data.plot`; `location` up to 300 characters, `map_sheet_id` up to 100, `remarks` up to 4000 |
+| `element`        | `element_id`, `values` (`horizon`, `upper_depth`, `lower_depth`, `type`, `remarks`) | `soil_data.element`; the lower depth must stay below the upper depth |
+| `specimen`       | `element_id`, `values` (`sample_field_id`, `sample_lab_id`, `sample_remarks`) | The horizon's first `soil_data.specimen` (created when needed) |
+| `desc`           | `level` (`plot`, `surface`, `profile`, `element`), `object_id`, `property_desc_id`, `category_desc_id` | One value per object and property in `result_desc_<level>`; the category must belong to the property at that level (`observation_desc`) |
+| `num`            | `element_id`, `observation_num_id`, `value`         | `soil_data.result_num`; a number within the observation's admissible range, or `<LOD`, `<LOQ`, `>RANGE` |
+| `classification` | `profile_id`, `system`, `version`, `name`           | `soil_data.profile_classification`, one name per profile, system and version (for example `WRB` / `2022`, or `local` / `local`) |
+| `authors`        | `plot_id`, `individuals` (list of names)            | Replaces the plot's rows in `soil_data.ind_x_plot`; every name must be listed under the plot's project (Projects tab, or `PUT /api/etl/metadata`), at most 50 |
+| `colour`         | `element_id`, `condition` (`moist` or `dry`), `munsell` | `soil_data.element_colour`; Munsell notation as written on a field sheet (`10YR 5/3`, `7.5yr 4/6`, `N 4/`): hue in whole or half steps, value 0 to 10, chroma 0 to 8, neutral colours without chroma |
+
+**Field description code lists.** `GET /api/pdb/meta` returns every
+descriptive property with the levels it applies to, its procedure and its
+categories in the printed order. The lists follow the FAO Guidelines for Soil
+Description: procedure `FAO GfSD 2006` for the fourth edition, and
+`FAO GfSD 1990` for fourteen site lists that only the third edition
+prints (topography, land element, micro-topography, grass cover, effective
+depth, drainage, flooding, groundwater). The texture class estimated in the
+field (`textureFieldClassProperty`, the eighteen classes of Table 25) is one
+of the horizon lists. A code that the Guidelines do not print is not in
+a list.
 
 ### Website (public site CMS)
 
@@ -626,6 +667,11 @@ Per-CSV provenance for the ETL pipeline. Each upload creates a row in `uploaded_
 ### Schemas & views in the data path
 
 - `soil_data.*` — domain tables (project, site, plot, profile, element, specimen, result_num, observation_num, property_num, procedure_num, unit_of_measure, unit_conversion)
+  - Field description: code lists in `property_desc`, `category_desc`, `procedure_desc` and `observation_desc` (which category belongs to which property, at which level, in which order); values in `result_desc_plot`, `result_desc_surface`, `result_desc_profile` and `result_desc_element`, one per object and property
+  - `soil_data.profile_classification` — soil classification of a profile: `profile_id`, `system`, `version`, `name` (one name per system and version)
+  - `soil_data.ind_x_plot` — authors of a profile: `individual_id`, `plot_id`; the people come from the project's list in `proj_x_org_x_ind`, which gives each one an organisation
+  - `soil_data.element_colour` — Munsell colour of the soil matrix of a horizon: `element_id`, `condition` (`moist` or `dry`), `hue`, `value`, `chroma`
+  - Free text: `plot.location`, `plot.map_sheet_id`, `plot.remarks`, `element.remarks`, `specimen.remarks`
   - `soil_data.vw_observation_num` — read-only view of `observation_num` with the property name and the method name next to their codes (for database clients and exports)
 - `soil_data_upload.*` — ETL staging tables (one per CSV)
 - `spatial_metadata.country` — ISO country codes + names + `geom_centroid` + `geom_convexhull`

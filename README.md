@@ -17,10 +17,13 @@ organisation and exposes:
   raster upload, a raster calculator (DST), administrative division
   boundary layers (GeoJSON / zipped Shapefile / GeoPackage / KML,
   reprojected to WGS 84 on the fly), SoilFER three-stage sampling designs,
-  a **Database** tab to browse and edit the soil profile data (analytical
-  results and field description) as a list or one profile at a time, with
-  photographs and a printable profile report, and the website content and
-  settings;
+  a **Database** tab to browse and edit the soil profile data as a list or
+  one profile at a time: analytical results, the field description with the
+  code lists of the FAO Guidelines for Soil Description (2006, and the site
+  lists of the 1990 edition), location and remarks, soil classification,
+  authors and the Munsell colour of each horizon, with photographs and a
+  printable profile report that draws the horizons in their colour, and the
+  website content and settings;
 - a **REST API** (FastAPI) for soil profiles, observations, layers, settings
   and admin operations;
 - an **OGC API Records / CSW** metadata catalogue (pyCSW) for the rasters;
