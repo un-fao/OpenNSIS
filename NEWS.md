@@ -7,6 +7,17 @@ the change landed on `main`.
 
 ## December 2026
 
+### 2026-12-16 — Field texture class
+The texture class a surveyor estimates by feel can now be recorded for each
+horizon. In the *Database* tab it is the field **Texture Field Class**, in
+the group *Texture and bulk density* of the horizon's description, with the
+eighteen classes of Table 25 of the Guidelines for Soil Description (2006),
+from sand (S) to heavy clay (HC).
+
+This is the class as judged in the field. Percentages of sand, silt and clay
+remain analytical values, whether measured in the laboratory or estimated by
+hand. Applied by migration 050.
+
 ### 2026-12-16 — Soil colour of a horizon
 A horizon can now carry the colour of its soil matrix in Munsell notation,
 as the Guidelines for Soil Description (2006) ask: one colour in the moist

@@ -176,5 +176,10 @@ volumes).
   soil matrix, one for the moist and one for the dry condition, as the
   Guidelines for Soil Description 2006 ask. Not a code list: the Guidelines
   print none, so hue, value and chroma are stored as read from the chart.
+- `050_field_texture_class.sql` — Field texture class. The GloSIS property
+  `textureFieldClassProperty` (horizon level), which GloSIS leaves without a
+  code list, gets the eighteen classes of Table 25 of the Guidelines for
+  Soil Description 2006 (S, US, CS, MS, FS, VFS, LS, SL, SiL, Si, L, SCL, SC,
+  CL, C, SiCL, SiC, HC) under procedure `FAO GfSD 2006`.
 
 Each file's own header holds the full rationale.

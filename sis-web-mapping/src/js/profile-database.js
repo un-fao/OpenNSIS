@@ -86,7 +86,7 @@ const GROUPS = {
     ['fragments', /^(rock|fragment|weatheringFragments|mineralFragments)/i],
     ['concentrations', /^mineralConc/i],
     ['carbonates', /^(carbonates|gypsum|salt)/i],
-    ['texture', /^(sandyTexture|bulkDensity)/i],
+    ['texture', /^(textureFieldClass|sandyTexture|bulkDensity)/i],
     ['peat', /^peat/i],
     ['surface', /^(cracks|bleachedSand)/i],
     ['other', /./],
