@@ -2759,6 +2759,35 @@ async def save_etl_metadata(
                     raise HTTPException(status_code=404,
                                         detail=f"Project '{project_id}' not found")
                 country_id = row[0]
+            # Authors of the project's profiles (soil_data.ind_x_plot) must stay
+            # in the project's list: it is what credits them and gives their
+            # organisation. Someone also listed under another project of the
+            # same site is still covered by that one.
+            keep = [a.get("individual_id") for a in authors
+                    if a.get("organisation_id") and a.get("individual_id")]
+            cur.execute("""
+                SELECT ip.individual_id, count(DISTINCT pl.plot_id)
+                FROM soil_data.project_site ps
+                JOIN soil_data.plot pl ON pl.site_id = ps.site_id
+                JOIN soil_data.ind_x_plot ip ON ip.plot_id = pl.plot_id
+                WHERE ps.country_id = %s AND ps.project_id = %s
+                  AND NOT (ip.individual_id = ANY(%s))
+                  AND NOT EXISTS (
+                      SELECT 1 FROM soil_data.project_site ps2
+                      JOIN soil_data.proj_x_org_x_ind x2
+                        ON x2.country_id = ps2.country_id AND x2.project_id = ps2.project_id
+                      WHERE ps2.site_id = pl.site_id
+                        AND (ps2.country_id, ps2.project_id) <> (ps.country_id, ps.project_id)
+                        AND x2.individual_id = ip.individual_id)
+                GROUP BY ip.individual_id ORDER BY ip.individual_id
+            """, (country_id, project_id, keep))
+            still = cur.fetchall()
+            if still:
+                raise HTTPException(
+                    status_code=409,
+                    detail="Still author of profiles in this project: "
+                           + "; ".join(f"{name} ({n} profile{'s' if n != 1 else ''})" for name, n in still)
+                           + ". Remove them from those profiles first.")
             cur.execute(
                 "DELETE FROM soil_data.proj_x_org_x_ind WHERE country_id = %s AND project_id = %s",
                 (country_id, project_id),

@@ -1458,6 +1458,9 @@ input:checked + .toggle-slider:before {
     border: 1px solid var(--color-border-strong); border-radius: 6px; background: var(--color-surface); color: var(--color-text);
 }
 .pdb-pre { white-space: pre-wrap; font-weight: 500; }
+.pdb-authors { display: flex; flex-wrap: wrap; gap: 4px 18px; margin-bottom: 4px; }
+.pdb-author { display: inline-flex; align-items: center; gap: 6px; font-weight: 400; cursor: pointer; }
+.pdb-author input { width: auto; margin: 0; }
 .pdb-clf { margin-top: var(--sp-4); }
 .pdb-clf-table { max-width: 640px; }
 .pdb-add-clf .pdb-clf-name { width: 240px; }

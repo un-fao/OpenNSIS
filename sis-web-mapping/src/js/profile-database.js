@@ -497,6 +497,34 @@ function plotField(name, label, value, type, options) {
 // Soil classification: one row per system and version, any number per
 // profile. System and version identify a row; its name can be changed.
 const CLF_SYSTEMS = ['WRB', 'Soil Taxonomy', 'FAO', 'local'];
+// "Name (Organisation)"; the organisation is the one the person is listed
+// with under the project.
+const authorLabel = (a) => (a.organisations && a.organisations.length
+  ? `${a.individual_id} (${a.organisations.join(', ')})` : a.individual_id);
+
+// Who described and sampled the profile. Only people listed under the
+// profile's project can be ticked, so every author is in the project's
+// credits and has an organisation.
+function authorsBlock() {
+  const r = S.record;
+  const authors = r.authors || [];
+  if (!editing('general')) {
+    if (!authors.length) return '';
+    return field(t('a.db.authors'),
+      `<span class="pdb-value">${authors.map((a) => e(authorLabel(a))).join('; ')}</span>`, 'pdb-field-wide');
+  }
+  const options = r.author_options || [];
+  const on = new Set(authors.map((a) => a.individual_id));
+  const list = options.length
+    ? `<div class="pdb-authors">${options.map((p) => `<label class="pdb-author">
+        <input type="checkbox" data-author="${e(p.individual_id)}"${on.has(p.individual_id) ? ' checked' : ''}>
+        <span>${e(authorLabel(p))}</span></label>`).join('')}</div>`
+    : '';
+  return field(t('a.db.authors'),
+    `${list}<div class="pdb-hint">${t(options.length ? 'a.db.authorsHint' : 'a.db.authorsNone')}</div>`,
+    'pdb-field-wide');
+}
+
 function classificationBlock() {
   const ed = editing('general');
   const profiles = S.record.profiles;
@@ -794,6 +822,7 @@ function renderForm() {
               ${plotField('positional_accuracy', t('a.db.accuracy'), r.positional_accuracy, 'number')}
               ${plotField('location', t('a.db.location'), r.location)}
               ${plotField('map_sheet_id', t('a.db.mapSheet'), r.map_sheet_id)}
+              ${authorsBlock()}
               ${editing('general') || r.remarks ? plotField('remarks', t('a.db.remarks'), r.remarks, 'textarea') : ''}
             </div>
             ${classificationBlock()}
@@ -913,6 +942,15 @@ function setSpecimenValue(elementId, name, value) {
   S.pending.set(key, ch);
   const el = allElements().find((x) => x.element_id === elementId);
   if (el) el[name] = value;
+}
+
+// The whole list is sent: the authors of a plot are replaced together.
+function setAuthors(names) {
+  S.pending.set(`authors:${S.record.plot_id}`, {
+    kind: 'authors', plot_id: S.record.plot_id, individuals: names,
+  });
+  const orgs = new Map((S.record.author_options || []).map((p) => [p.individual_id, p.organisations]));
+  S.record.authors = names.map((n) => ({ individual_id: n, organisations: orgs.get(n) || [] }));
 }
 
 // name empty: the classification is removed.
@@ -1300,6 +1338,7 @@ function reportHtml(r, site) {
     [t('a.db.accuracy'), r.positional_accuracy],
     [t('a.db.location'), r.location],
     [t('a.db.mapSheet'), r.map_sheet_id],
+    [t('a.db.authors'), (r.authors || []).map(authorLabel).join('; ')],
     // "WRB 2006", and only "local" where system and version say the same.
     ...r.profiles.flatMap((p) => (p.classifications || []).map((c) => [
       c.system.toLowerCase() === c.version.toLowerCase() ? c.system : `${c.system} ${c.version}`, c.name])),
@@ -1703,6 +1742,9 @@ function wire(root) {
     if (!editing() || S.view !== 'form') return;
     if (el.dataset.plot) {
       setPlotValue(el.dataset.plot, el.value.trim() === '' ? null : el.value.trim());
+      markDirty();
+    } else if ('author' in el.dataset) {
+      setAuthors([...root.querySelectorAll('[data-author]')].filter((x) => x.checked).map((x) => x.dataset.author));
       markDirty();
     } else if ('clfName' in el.dataset) {
       // A classification keeps its name; the × button removes it.

@@ -7,6 +7,19 @@ the change landed on `main`.
 
 ## December 2026
 
+### 2026-12-16 — Authors of a soil profile
+A profile can now name the people who described and sampled it. In the
+*Database* tab, the *General* section has an **Authors** field: tick the
+names, and they appear on the form and in the profile report with their
+organisation.
+
+Only people listed as authors of the profile's project can be ticked. Add a
+new person to the project first, in the *Projects* tab, with their
+organisation. This way the people who made the survey are always part of
+the project's credits. For the same reason, a person cannot be taken off a
+project while they are still the author of one of its profiles; the message
+says how many profiles are involved. Applied by migration 048.
+
 ### 2026-12-16 — Remarks, location and soil classification for profiles
 The *Database* tab had no place for what a surveyor writes in words, nor for
 the name of the soil. Both are now part of a profile:

@@ -164,5 +164,11 @@ volumes).
   three), so one profile can carry its name in several systems (for example
   FAO 1990, WRB 2006 and a local name). All three are compulsory; a local
   name is recorded with `local` as system and as version.
+- `048_ind_x_plot.sql` — Authors of a profile. New table
+  `soil_data.ind_x_plot` (`individual_id`, `plot_id`; primary key on both)
+  links the people who described and sampled a plot to it. The API only
+  accepts people listed under the plot's project in `proj_x_org_x_ind`, so
+  every author has an organisation and appears in the project's credits. A
+  person who is still an author cannot be deleted from `individual`.
 
 Each file's own header holds the full rationale.

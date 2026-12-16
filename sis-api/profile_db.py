@@ -40,6 +40,7 @@ PHOTO_THUMB_DIM = 420
 PHOTO_MAX_PER_PLOT = 30
 
 REMARKS_MAX = 4000                   # characters, free-text remarks
+AUTHORS_MAX = 50                     # authors of one plot
 # name in the API → (column of soil_data.specimen, longest value)
 SPECIMEN_FIELDS = {
     "sample_field_id": ("sample_field_id", 100),
@@ -503,6 +504,23 @@ def _attach_element_results(cur, ids, by_id):
         by_id[d["element_id"]]["desc"][d["property_desc_id"]] = d["category_desc_id"]
 
 
+def _project_people(cur, site_id: str) -> list:
+    """The people listed under the project (or projects) of a site, each with
+    the organisations they are listed with. Only they can be the authors of
+    the site's plots."""
+    cur.execute("""
+        SELECT x.individual_id,
+               array_agg(DISTINCT x.organisation_id ORDER BY x.organisation_id) AS organisations
+        FROM soil_data.project_site ps
+        JOIN soil_data.proj_x_org_x_ind x
+          ON x.country_id = ps.country_id AND x.project_id = ps.project_id
+        WHERE ps.site_id = %s
+        GROUP BY x.individual_id
+        ORDER BY lower(x.individual_id), x.individual_id
+    """, (site_id,))
+    return cur.fetchall()
+
+
 def _load_record(cur, plot_id: int) -> Optional[dict]:
     cur.execute("""
         SELECT pl.plot_id, pl.site_id, pl.plot_code, pl.type, pl.sampling_date,
@@ -522,6 +540,14 @@ def _load_record(cur, plot_id: int) -> Optional[dict]:
         WHERE ps.site_id = %s ORDER BY p.project_id
     """, (rec["site_id"],))
     rec["projects"] = cur.fetchall()
+    rec["author_options"] = _project_people(cur, rec["site_id"])
+    orgs = {p["individual_id"]: p["organisations"] for p in rec["author_options"]}
+    cur.execute("""SELECT individual_id FROM soil_data.ind_x_plot
+                   WHERE plot_id = %s ORDER BY lower(individual_id), individual_id""",
+                (plot_id,))
+    rec["authors"] = [{"individual_id": a["individual_id"],
+                       "organisations": orgs.get(a["individual_id"], [])}
+                      for a in cur.fetchall()]
     rec["desc"] = {"plot": {}, "surface": {}}
     cur.execute("""SELECT property_desc_id, category_desc_id
                    FROM soil_data.result_desc_plot WHERE plot_id = %s""", (plot_id,))
@@ -814,6 +840,32 @@ def _write_classification(cur, profile_id: int, system, version, name):
     """, (profile_id, system, version, name))
 
 
+def _write_authors(cur, plot_id: int, individuals):
+    """Replace the authors of a plot. Every author must be listed under the
+    plot's project, so that nobody who made the survey is left out of the
+    project's credits and each one has an organisation."""
+    cur.execute("SELECT site_id FROM soil_data.plot WHERE plot_id = %s", (plot_id,))
+    plot = cur.fetchone()
+    if not plot:
+        raise _Bad(f"Profile {plot_id} does not exist")
+    if not isinstance(individuals, list) or len(individuals) > AUTHORS_MAX:
+        raise _Bad("Authors must be a list of names")
+    names = []
+    for v in individuals:
+        name = _text(v, "Author", 300, nullable=False)
+        if name not in names:
+            names.append(name)
+    listed = {p["individual_id"] for p in _project_people(cur, plot["site_id"])}
+    missing = [n for n in names if n not in listed]
+    if missing:
+        raise _Bad("Not listed under the project: " + ", ".join(missing)
+                   + ". Add them to the project's authors first.")
+    cur.execute("DELETE FROM soil_data.ind_x_plot WHERE plot_id = %s", (plot_id,))
+    for name in names:
+        cur.execute("INSERT INTO soil_data.ind_x_plot (individual_id, plot_id) VALUES (%s, %s)",
+                    (name, plot_id))
+
+
 def _write_num(cur, element_id: int, observation_id: int, value):
     _require(cur, "soil_data.element", "element_id", element_id, "Horizon")
     cur.execute("""SELECT o.value_min, o.value_max, pr.property_name
@@ -876,6 +928,8 @@ def _apply_change(cur, ch: dict):
     elif kind == "classification":
         _write_classification(cur, int(ch["profile_id"]), ch.get("system"),
                               ch.get("version"), ch.get("name"))
+    elif kind == "authors":
+        _write_authors(cur, int(ch["plot_id"]), ch.get("individuals"))
     else:
         raise _Bad(f"Unknown change kind '{kind}'")
 
@@ -898,6 +952,8 @@ async def pdb_save(payload: dict, request: Request,
       {kind: element,  element_id, values: {horizon, upper_depth, lower_depth, type, remarks}}
       {kind: specimen, element_id, values: {sample_field_id, sample_lab_id, sample_remarks}}
       {kind: classification, profile_id, system, version, name | null (removes it)}
+      {kind: authors,  plot_id,    individuals: [names]}   replaces the list; each
+                                   must be listed under the plot's project
       {kind: desc,     level, object_id, property_desc_id, category_desc_id | null}
       {kind: num,      element_id, observation_num_id, value | null | "<LOD"}
     """
