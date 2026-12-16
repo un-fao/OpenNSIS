@@ -1465,6 +1465,15 @@ input:checked + .toggle-slider:before {
 .pdb-clf-table { max-width: 640px; }
 .pdb-add-clf .pdb-clf-name { width: 240px; }
 .pdb-remarks { margin-top: var(--sp-3); }
+.pdb-colour { margin-bottom: var(--sp-3); }
+.pdb-colour .pdb-hint { margin-top: 4px; }
+.pdb-swatch { flex: none; vertical-align: -3px; margin-right: 6px; }
+.pdb-swatch rect { stroke: rgba(0, 0, 0, 0.35); stroke-width: 1; }
+.pdb-colour-input { display: flex; align-items: center; gap: 8px; }
+.pdb-colour-input input { flex: 1; min-width: 0; }
+.pdb-colour-input [data-swatch] { flex: none; width: 22px; height: 22px; }
+.pdb-colour-input .pdb-swatch { margin-right: 0; width: 22px; height: 22px; }
+.rp-swatch { width: 11px; height: 11px; vertical-align: -1px; margin-right: 3px; }
 .pdb-hz-remarks { min-width: 160px; }
 .rp-remarks { white-space: pre-wrap; }
 .pdb-group + .pdb-group { margin-top: var(--sp-4); }

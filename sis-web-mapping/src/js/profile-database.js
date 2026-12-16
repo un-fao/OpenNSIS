@@ -17,6 +17,7 @@
  */
 import api from './api-client.js';
 import { t } from './i18n.js';
+import { munsellRgb, rgbCss, isDark } from './munsell.js';
 import OlMap from 'ol/Map';   // not "Map": the built-in Map is used below
 import View from 'ol/View';
 import { Tile as TileLayer, Vector as VectorLayer } from 'ol/layer';
@@ -597,6 +598,40 @@ function descBlock(level, objectId, values) {
   return (groups || (S.showAll ? '' : `<div class="pdb-empty">${t('a.db.noDesc')}</div>`)) + adder;
 }
 
+// Matrix colour of a horizon, Munsell notation, moist then dry (the order of
+// the Guidelines). Typed as on the chart; the server checks the notation.
+const COLOUR_CONDITIONS = ['moist', 'dry'];
+const colourLabel = (c) => t(c === 'moist' ? 'a.db.colourMoist' : 'a.db.colourDry');
+
+// A small square in the screen colour of a notation (nothing when it cannot
+// be read). An SVG, so that it is printed as well.
+function swatch(notation, cls = '') {
+  const rgb = munsellRgb(notation);
+  if (!rgb) return '';
+  return `<svg class="pdb-swatch${cls ? ` ${cls}` : ''}" viewBox="0 0 16 16" width="16" height="16" role="img" aria-label="${e(t('a.db.colourApprox'))}"><title>${e(t('a.db.colourApprox'))}</title><rect x="0.5" y="0.5" width="15" height="15" rx="2.5" fill="${rgbCss(rgb)}"/></svg>`;
+}
+
+// The colour a horizon is drawn in: its moist colour, or the dry one when
+// only that is recorded. null when it has none.
+function horizonColour(el) {
+  for (const c of COLOUR_CONDITIONS) {
+    const rgb = el.colour && el.colour[c] ? munsellRgb(el.colour[c]) : null;
+    if (rgb) return { rgb, notation: el.colour[c], condition: c };
+  }
+  return null;
+}
+
+function colourBlock(el) {
+  const ed = editing('horizons');
+  const colour = el.colour || {};
+  const fields = COLOUR_CONDITIONS.filter((c) => ed || colour[c]).map((c) => field(colourLabel(c), ed
+    ? `<span class="pdb-colour-input"><input type="text" data-colour="${c}" data-el="${el.element_id}" value="${e(colour[c] ?? '')}" placeholder="10YR 5/3" maxlength="20" spellcheck="false"><span data-swatch="${c}">${swatch(colour[c])}</span></span>`
+    : `<span class="pdb-value pdb-colour-value">${swatch(colour[c])}${e(colour[c])}</span>`)).join('');
+  if (!fields) return '';
+  return `<div class="pdb-colour"><div class="pdb-grid">${fields}</div>${
+    ed ? `<div class="pdb-hint">${t('a.db.colourHint')}</div>` : ''}</div>`;
+}
+
 // The selected horizon's description. Its analytical values are in the
 // horizons table above, one column per property.
 function horizonPanel(el) {
@@ -611,6 +646,7 @@ function horizonPanel(el) {
   return `
     <div class="pdb-hz-panel">
       <h4>${e(el.horizon || t('a.db.horizon'))} <span class="pdb-muted">· ${e(depths(el))} · ${t('a.db.description')}</span></h4>
+      ${colourBlock(el)}
       ${descBlock('element', el.element_id, el.desc)}
       ${remarks ? `<div class="pdb-remarks">${remarks}</div>` : ''}
     </div>`;
@@ -935,6 +971,17 @@ function setElementValue(elementId, name, value) {
   if (el) el[name] = name.endsWith('_depth') && value !== '' && !Number.isNaN(Number(value)) ? Number(value) : value;
 }
 
+function setColour(elementId, condition, munsell) {
+  S.pending.set(`colour:${elementId}:${condition}`, {
+    kind: 'colour', element_id: elementId, condition, munsell,
+  });
+  const el = allElements().find((x) => x.element_id === elementId);
+  if (el) {
+    el.colour = el.colour || {};
+    if (munsell) el.colour[condition] = munsell; else delete el.colour[condition];
+  }
+}
+
 function setSpecimenValue(elementId, name, value) {
   const key = `specimen:${elementId}`;
   const ch = S.pending.get(key) || { kind: 'specimen', element_id: elementId, values: {} };
@@ -1207,9 +1254,14 @@ function sketchSvg(elements, opts = {}) {
     const low = boundaryPoints(y(el.lower_depth), x0, x1, last ? 'S' : topo, i + 1);
     const d = `M${up.map((p) => p.map((v) => v.toFixed(1)).join(',')).join(' L')} L${
       [...low].reverse().map((p) => p.map((v) => v.toFixed(1)).join(',')).join(' L')} Z`;
-    const c = horizonFill((el.upper_depth + el.lower_depth) / 2, max);
+    // In its own Munsell colour where one is recorded; otherwise a shade
+    // that only tells the horizons apart.
+    const own = horizonColour(el);
+    const c = own ? { fill: rgbCss(own.rgb), dark: isDark(own.rgb) }
+      : horizonFill((el.upper_depth + el.lower_depth) / 2, max);
     const sel = opts.selected === el.element_id;
-    shapes += `<path d="${d}" fill="${c.fill}" class="sk-hz${sel ? ' sk-sel' : ''}" data-sk-el="${el.element_id}"><title>${e(el.horizon || '')} ${e(depths(el))}</title></path>`;
+    const tip = `${el.horizon || ''} ${depths(el)}${own ? ` · ${colourLabel(own.condition)}: ${own.notation}` : ''}`;
+    shapes += `<path d="${d}" fill="${c.fill}" class="sk-hz${sel ? ' sk-sel' : ''}" data-sk-el="${el.element_id}"><title>${e(tip)}</title></path>`;
     const hgt = (el.lower_depth - el.upper_depth) * sc;
     if (hgt >= 11 && el.horizon) {
       shapes += `<text x="${(x0 + x1) / 2}" y="${y((el.upper_depth + el.lower_depth) / 2) + 3.5}" text-anchor="middle" class="sk-label" fill="${c.dark ? '#fff' : '#2a221a'}">${e(el.horizon)}</text>`;
@@ -1351,9 +1403,11 @@ function reportHtml(r, site) {
   // Horizon descriptions, narrative style: one paragraph per horizon.
   const hzParas = els.map((el) => {
     const filled = M.byLevel.element.filter((p) => el.desc[p.id]);
-    if (!filled.length && !el.remarks) return '';
-    const parts = groupProps('element', filled).map(([, list]) =>
-      list.map((p) => `${e(p.name.toLowerCase())}: <b>${e(catShort(el.desc[p.id]).toLowerCase())}</b>`).join(', ')).join('; ');
+    const colours = COLOUR_CONDITIONS.filter((c) => el.colour && el.colour[c])
+      .map((c) => `${e(colourLabel(c).toLowerCase())}: ${swatch(el.colour[c], 'rp-swatch')}<b>${e(el.colour[c])}</b>`).join(', ');
+    if (!filled.length && !el.remarks && !colours) return '';
+    const parts = [colours, ...groupProps('element', filled).map(([, list]) =>
+      list.map((p) => `${e(p.name.toLowerCase())}: <b>${e(catShort(el.desc[p.id]).toLowerCase())}</b>`).join(', '))].filter(Boolean).join('; ');
     return `<p class="rp-hz"><span class="rp-hz-name">${e(el.horizon || '–')}</span>
       <span class="rp-hz-depth">${e(depths(el))}</span> ${parts ? `${parts}.` : ''}${
       el.remarks ? ` <span class="rp-remarks">${e(el.remarks)}</span>` : ''}</p>`;
@@ -1422,7 +1476,7 @@ function reportHtml(r, site) {
       ${els.length ? `<section class="rp-keep">
         <h2>${t('a.db.profile')}</h2>
         <div class="rp-profile">
-          <figure class="rp-sketch">${sketch}<figcaption>${t('a.db.sketchNote')}</figcaption></figure>
+          <figure class="rp-sketch">${sketch}<figcaption>${t(els.some(horizonColour) ? 'a.db.sketchNoteColour' : 'a.db.sketchNote')}</figcaption></figure>
           ${plots}
         </div>
       </section>` : ''}
@@ -1752,6 +1806,14 @@ function wire(root) {
       if (!name) { status(t('a.db.clsNeedAll'), 'err'); el.value = el.defaultValue; return; }
       setClassification(Number(el.dataset.pr), el.dataset.sys, el.dataset.ver, name);
       markDirty();
+    } else if (el.dataset.colour) {
+      setColour(Number(el.dataset.el), el.dataset.colour, el.value.trim() || null);
+      markDirty();
+      // The swatch and the sketch follow what was typed.
+      const sw = root.querySelector(`[data-swatch="${el.dataset.colour}"]`);
+      if (sw) sw.innerHTML = swatch(el.value);
+      const sk = root.querySelector('.pdb-sketch');
+      if (sk) sk.innerHTML = sketchSvg(allElements(), { selected: S.selEl, height: 340 });
     } else if (el.dataset.elf) {
       setElementValue(Number(el.dataset.el), el.dataset.elf, el.value.trim());
       markDirty();

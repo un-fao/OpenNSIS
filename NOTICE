@@ -22,3 +22,11 @@ dumps (sis-database/sis-database_latest_with_codelist.sql). These remain
 under CC BY-NC-SA 3.0 IGO and are NOT covered by the Apache-2.0 licence of
 this repository's code; in particular, the NonCommercial clause applies to
 uses of that data.
+
+The table of screen colours for Munsell notations
+(sis-web-mapping/src/js/munsell.js) is computed from the Munsell renotation
+data: Newhall, S.M., Nickerson, D. and Judd, D.B. (1943), "Final report of
+the O.S.A. subcommittee on the spacing of the Munsell colors", Journal of
+the Optical Society of America 33(7), 385-418, in the file of "real"
+colours distributed by the Munsell Color Science Laboratory, Rochester
+Institute of Technology (https://www.rit-mcsl.org/MunsellRenotation/real.dat).

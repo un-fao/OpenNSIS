@@ -7,6 +7,24 @@ the change landed on `main`.
 
 ## December 2026
 
+### 2026-12-16 — Soil colour of a horizon
+A horizon can now carry the colour of its soil matrix in Munsell notation,
+as the Guidelines for Soil Description (2006) ask: one colour in the moist
+condition and one in the dry condition. In the *Database* tab, edit the
+*Horizons* section and select a horizon: the fields **Colour (moist)** and
+**Colour (dry)** are at the top of its description. Type the notation as on
+the chart, for example *10YR 5/3*; a neutral colour is written *N 4/*. A
+notation that is not a Munsell colour is refused with a message.
+
+The profile sketch now draws each horizon in its own colour: the moist
+colour, or the dry one when only that is recorded. Horizons without a colour
+keep the plain shade they had. A small square beside the notation shows the
+same colour, in the form and in the profile report. A screen can only
+approximate the chart, so the notation remains the record.
+
+Hue, value and chroma are stored separately, so they can be used later for
+queries and classification. Applied by migration 049.
+
 ### 2026-12-16 — Authors of a soil profile
 A profile can now name the people who described and sampled it. In the
 *Database* tab, the *General* section has an **Authors** field: tick the

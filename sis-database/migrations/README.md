@@ -170,5 +170,11 @@ volumes).
   accepts people listed under the plot's project in `proj_x_org_x_ind`, so
   every author has an organisation and appears in the project's credits. A
   person who is still an author cannot be deleted from `individual`.
+- `049_element_colour.sql` — Soil colour of a horizon. New table
+  `soil_data.element_colour` (`element_id`, `condition`, `hue`, `value`,
+  `chroma`; primary key on the first two) holds the Munsell colour of the
+  soil matrix, one for the moist and one for the dry condition, as the
+  Guidelines for Soil Description 2006 ask. Not a code list: the Guidelines
+  print none, so hue, value and chroma are stored as read from the chart.
 
 Each file's own header holds the full rationale.

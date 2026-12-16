@@ -16,6 +16,7 @@ from typing import Optional
 from datetime import date
 import io
 import math
+import re
 import psycopg2
 from psycopg2.extras import RealDictCursor
 
@@ -40,6 +41,13 @@ PHOTO_THUMB_DIM = 420
 PHOTO_MAX_PER_PLOT = 30
 
 REMARKS_MAX = 4000                   # characters, free-text remarks
+COLOUR_CONDITIONS = ("moist", "dry")  # the Guidelines' order: moist first
+# Munsell notation as written on a field sheet: "10YR 5/3", "7.5 yr 4/6",
+# "N 4/". Hue number in whole or half steps; value and chroma with at most
+# one decimal.
+MUNSELL = re.compile(r"""^\s*(?:(?P<n>N)|(?P<num>10|[1-9](?:\.5)?)\s*(?P<let>R|YR|Y|GY|G|BG|B|PB|P|RP))
+                         \s*(?P<value>\d{1,2}(?:\.\d)?)\s*(?:/\s*(?P<chroma>\d(?:\.\d)?)?)?\s*$""",
+                     re.IGNORECASE | re.VERBOSE)
 AUTHORS_MAX = 50                     # authors of one plot
 # name in the API → (column of soil_data.specimen, longest value)
 SPECIMEN_FIELDS = {
@@ -213,6 +221,43 @@ def _number(v, name, lo, hi, nullable=True):
     if not math.isfinite(f) or f < lo or f > hi:
         raise _Bad(f"{name} must be between {lo} and {hi}")
     return f
+
+
+def _decimal_text(f) -> str:
+    """5.0 → '5', 2.5 → '2.5'."""
+    f = float(f)
+    return str(int(f)) if f == int(f) else f"{f:.1f}"
+
+
+def _munsell_text(hue, value, chroma) -> str:
+    """The notation as printed on the charts: '10YR 5/3'; neutral 'N 4/'."""
+    if hue == "N":
+        return f"N {_decimal_text(value)}/"
+    return f"{hue} {_decimal_text(value)}/{_decimal_text(chroma)}"
+
+
+def _munsell(v, name):
+    """Parse a Munsell notation into (hue, value, chroma); None when empty."""
+    if v is None or (isinstance(v, str) and not v.strip()):
+        return None
+    m = MUNSELL.match(str(v))
+    if not m:
+        raise _Bad(f"{name}: '{str(v).strip()[:40]}' is not a Munsell notation. "
+                   "Write hue, value and chroma as on the chart, for example 10YR 5/3 "
+                   "(N 4/ for a neutral colour).")
+    value = float(m.group("value"))
+    if value > 10:
+        raise _Bad(f"{name}: value must be between 0 and 10")
+    if m.group("n"):
+        if m.group("chroma") and float(m.group("chroma")) != 0:
+            raise _Bad(f"{name}: a neutral colour (N) has no chroma")
+        return "N", value, 0.0
+    if m.group("chroma") is None:
+        raise _Bad(f"{name}: chroma is missing (write it after the slash, as in 10YR 5/3)")
+    chroma = float(m.group("chroma"))
+    if chroma > 8:
+        raise _Bad(f"{name}: chroma must be between 0 and 8")
+    return m.group("num") + m.group("let").upper(), value, chroma
 
 
 def _iso_date(v, name):
@@ -502,6 +547,11 @@ def _attach_element_results(cur, ids, by_id):
                    FROM soil_data.result_desc_element WHERE element_id = ANY(%s)""", (ids,))
     for d in cur.fetchall():
         by_id[d["element_id"]]["desc"][d["property_desc_id"]] = d["category_desc_id"]
+    cur.execute("""SELECT element_id, condition, hue, value, chroma
+                   FROM soil_data.element_colour WHERE element_id = ANY(%s)""", (ids,))
+    for c in cur.fetchall():
+        by_id[c["element_id"]]["colour"][c["condition"]] = _munsell_text(
+            c["hue"], c["value"], c["chroma"])
 
 
 def _project_people(cur, site_id: str) -> list:
@@ -584,6 +634,7 @@ def _load_record(cur, plot_id: int) -> Optional[dict]:
             e["sample_field_id"] = None
             e["sample_lab_id"] = None
             e["sample_remarks"] = None
+            e["colour"] = {}      # condition → Munsell notation
             by_id[e["element_id"]] = e
         if els:
             _attach_element_results(cur, list(by_id), by_id)
@@ -840,6 +891,24 @@ def _write_classification(cur, profile_id: int, system, version, name):
     """, (profile_id, system, version, name))
 
 
+def _write_colour(cur, element_id: int, condition, munsell):
+    """Matrix colour of a horizon in one moisture condition, as Munsell
+    notation. An empty notation removes it."""
+    _require(cur, "soil_data.element", "element_id", element_id, "Horizon")
+    condition = _choice(condition, "Colour condition", COLOUR_CONDITIONS, nullable=False)
+    parsed = _munsell(munsell, f"Colour ({condition})")
+    if parsed is None:
+        cur.execute("""DELETE FROM soil_data.element_colour
+                       WHERE element_id = %s AND condition = %s""", (element_id, condition))
+        return
+    cur.execute("""
+        INSERT INTO soil_data.element_colour (element_id, condition, hue, value, chroma)
+        VALUES (%s, %s, %s, %s, %s)
+        ON CONFLICT (element_id, condition)
+        DO UPDATE SET hue = EXCLUDED.hue, value = EXCLUDED.value, chroma = EXCLUDED.chroma
+    """, (element_id, condition, *parsed))
+
+
 def _write_authors(cur, plot_id: int, individuals):
     """Replace the authors of a plot. Every author must be listed under the
     plot's project, so that nobody who made the survey is left out of the
@@ -930,6 +999,8 @@ def _apply_change(cur, ch: dict):
                               ch.get("version"), ch.get("name"))
     elif kind == "authors":
         _write_authors(cur, int(ch["plot_id"]), ch.get("individuals"))
+    elif kind == "colour":
+        _write_colour(cur, int(ch["element_id"]), ch.get("condition"), ch.get("munsell"))
     else:
         raise _Bad(f"Unknown change kind '{kind}'")
 
@@ -951,6 +1022,8 @@ async def pdb_save(payload: dict, request: Request,
                                             location, map_sheet_id, remarks}}
       {kind: element,  element_id, values: {horizon, upper_depth, lower_depth, type, remarks}}
       {kind: specimen, element_id, values: {sample_field_id, sample_lab_id, sample_remarks}}
+      {kind: colour,   element_id, condition: moist | dry,
+                                   munsell: "10YR 5/3" | null (removes it)}
       {kind: classification, profile_id, system, version, name | null (removes it)}
       {kind: authors,  plot_id,    individuals: [names]}   replaces the list; each
                                    must be listed under the plot's project
