@@ -809,6 +809,7 @@
   "a.db.g.parent": "Geology and parent material",
   "a.db.g.erosion": "Erosion",
   "a.db.g.outcrops": "Rock outcrops",
+  "a.db.g.water": "Drainage, flooding and groundwater",
   "a.db.g.weather": "Weather",
   "a.db.g.other": "Other",
   "a.db.g.surface": "Surface characteristics",

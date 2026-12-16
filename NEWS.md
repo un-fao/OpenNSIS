@@ -7,6 +7,29 @@ the change landed on `main`.
 
 ## December 2026
 
+### 2026-12-16 — Site properties of the 1990 Guidelines for Soil Description
+Many soil surveys were described with the third edition of the FAO
+Guidelines for Soil Description (1990), or with a national manual that
+follows it. That edition asks for several site properties which the 2006
+edition dropped, so they had no place in the *Database* tab. Fourteen lists
+are now available in the site description:
+
+- **Landform and topography**: topography (8 classes, from *Flat* to
+  *Mountainous*), land element (18, such as *Floodplain*, *Levee*, *Dune*)
+  and micro-topography (15, gilgai, hummocks, termite mounds and others).
+- **Land use and vegetation**: grass cover (5 classes).
+- **Parent material**: effective soil depth (5 classes).
+- **Drainage, flooding and groundwater** (a new group in the form): drainage
+  class, internal drainage (saturation), external drainage, flood frequency,
+  duration and depth, groundwater depth, phreatic water depth and
+  groundwater quality.
+
+They are stored under the procedure *FAO GfSD 1990*, apart from the lists of
+the 2006 edition. Codes, names and order are the ones printed in the book,
+with two exceptions: low gilgai has the code GL (the book prints GI for both
+low and unspecified gilgai), and the drainage classes include the two
+intermediate classes the text names, WM and IP (migration 046).
+
 ### 2026-12-15 — Structure type, root size and soil-water status in the field description
 Three properties of the FAO Guidelines for Soil Description (2006) were
 missing from the description of a horizon, because the GloSIS code lists the

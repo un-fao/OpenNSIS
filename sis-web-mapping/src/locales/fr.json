@@ -809,6 +809,7 @@
   "a.db.g.parent": "Géologie et matériau parental",
   "a.db.g.erosion": "Érosion",
   "a.db.g.outcrops": "Affleurements rocheux",
+  "a.db.g.water": "Drainage, inondation et nappe phréatique",
   "a.db.g.weather": "Conditions météorologiques",
   "a.db.g.other": "Autres",
   "a.db.g.surface": "Caractéristiques de surface",

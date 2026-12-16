@@ -146,5 +146,15 @@ volumes).
   of the FAO Guidelines for Soil Description 2006 that GloSIS does not carry:
   structure type (Table 49), roots size (Table 79) and soil-water status
   (Table 57). Codes, names and order as printed; no `uri` (not in GloSIS).
+- `046_gfsd_1990_site_lists.sql` — Fourteen site code lists of the FAO
+  Guidelines for Soil Description, 3rd edition (revised) 1990, that the 2006
+  edition no longer prints: topography, land element, micro-topography,
+  grass cover, effective soil depth, drainage class, internal and external
+  drainage, flood frequency, duration and depth, groundwater depth, phreatic
+  water depth and groundwater quality. Recorded under the procedure
+  `FAO GfSD 1990` (its reference is corrected to "Third Edition (Revised)").
+  Codes, names and order as printed, except low gilgai (GL; the book prints
+  GI twice) and the two intermediate drainage classes named in the text
+  (WM, IP).
 
 Each file's own header holds the full rationale.

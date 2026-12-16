@@ -62,11 +62,12 @@ const photoUrls = new Map();   // "<id>:<size>" → object URL
 
 const GROUPS = {
   plot: [
-    ['landuse', /^(landUse|crop|vegetation|humanInfluence)/i],
-    ['landform', /^(majorLandForm|landformComplex|physiography|slope)/i],
-    ['parent', /^(geology|lithology|parent|surfaceAge|weatheringRock)/i],
+    ['landuse', /^(landUse|crop|vegetation|humanInfluence|grassCover)/i],
+    ['landform', /^(majorLandForm|landformComplex|landElement|physiography|slope|topography|microTopography)/i],
+    ['parent', /^(geology|lithology|parent|surfaceAge|weatheringRock|effectiveSoilDepth)/i],
     ['erosion', /^erosion/i],
     ['outcrops', /^(rockOutcrops|weatheringFragments)/i],
+    ['water', /^(drainage|internalDrainage|externalDrainage|flood|groundwater|phreaticWater)/i],
     ['weather', /^weatherConditions/i],
     ['other', /./],
   ],
