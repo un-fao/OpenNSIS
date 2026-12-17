@@ -2893,6 +2893,24 @@ function profilePhotoUrl(photoId, size) {
   return profilePhotoUrls[key];
 }
 
+// The soil profile report of the Database tab, for the profile in the panel.
+// Its module is fetched on the first use; what it shows comes from the public
+// API, so a visitor sees what the layer shares and nothing more.
+const PD_REPORT_ICON = '<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false"><path d="M4 1.5h5.2L12.5 4.8V14a.5.5 0 0 1-.5.5H4a.5.5 0 0 1-.5-.5V2a.5.5 0 0 1 .5-.5z" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/><path d="M9 1.7V5h3.3M5.6 8h4.8M5.6 10.2h4.8M5.6 12.4h3" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+async function openProfileReport(profileId, btn) {
+  if (btn.disabled) return;
+  btn.disabled = true;
+  try {
+    const [payload, mod] = await Promise.all([
+      api.getProfileReport(profileId), import('./profile-database.js')]);
+    await mod.openSharedReport(payload, (id, size) => profilePhotoUrl(id, size));
+  } catch (err) {
+    showError(err && err.message ? err.message : String(err));
+  } finally {
+    btn.disabled = false;
+  }
+}
+
 // Fill the detail blocks now in the panel: from memory when the profile was
 // seen before, otherwise once the answer is in (the card may have been
 // redrawn meanwhile, so it is looked up again by profile id).
@@ -2907,6 +2925,10 @@ function fillProfileDetails() {
         holder.innerHTML = profileDetailHtml(profileDetails[id]);
         holder.dataset.filled = '1';
       }
+      // the report is offered once the layer is known to share more than locations
+      const card = holder.closest('.pd-form-card');
+      const rep = card && card.querySelector('[data-pd-report]');
+      if (rep) rep.hidden = !(profileDetails[id] && profileDetails[id].report);
       holder.querySelectorAll('[data-pd-photo]').forEach(btn => {
         const img = btn.querySelector('img');
         if (!img || img.getAttribute('src')) return;
@@ -3455,6 +3477,8 @@ function ensureProfilesDataModal() {
   });
   // Row selection from the form view (right dock) — same behaviour as tbody.
   document.getElementById('profiles-data-forms').addEventListener('click', (e) => {
+    const rep = e.target.closest('[data-pd-report]');
+    if (rep) { openProfileReport(rep.dataset.pdReport, rep); return; }
     const photo = e.target.closest('[data-pd-photo]');
     if (photo) {
       // every photograph of this profile, in the order of the thumbnails
@@ -3954,7 +3978,10 @@ function renderProfilesDataTable() {
 
           return `<div class="pd-form-card${selected ? ' sel' : ''}" data-profile-code="${escapeHtml(p.code)}">
             <div class="pd-report-head">
-              <div class="pd-report-code">${escapeHtml(p.code)}</div>
+              <div class="pd-report-top">
+                <div class="pd-report-code">${escapeHtml(p.code)}</div>
+                ${pid ? `<button type="button" class="pd-report-btn" data-pd-report="${escapeHtml(pid)}" title="${escapeHtml(t('a.db.reportTitle'))}"${known && profileDetails[pid] && profileDetails[pid].report ? '' : ' hidden'}>${PD_REPORT_ICON}<span>${escapeHtml(t('a.db.report'))}</span></button>` : ''}
+              </div>
               ${metaHtml}
               ${moreHtml}
             </div>

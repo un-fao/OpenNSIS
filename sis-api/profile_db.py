@@ -317,6 +317,51 @@ def _plot_order(sort: str, direction: str) -> str:
     return f"{col} {d} NULLS LAST, pl.plot_id {d}"
 
 
+def _code_lists(cur):
+    """(descriptive properties with their categories and levels, numeric
+    observations): the code lists the form and the report read values with."""
+    cur.execute("""
+        SELECT o.property_desc_id, p.property_name, p.definition,
+               o.category_desc_id, c.notation, c.category_name,
+               o.plot, o.surface, o.profile, o.element, o.procedure_desc_id
+        FROM soil_data.observation_desc o
+        JOIN soil_data.property_desc p USING (property_desc_id)
+        JOIN soil_data.category_desc c USING (category_desc_id)
+        ORDER BY p.property_name, o.property_desc_id,
+                 o.category_order NULLS LAST, c.notation, o.category_desc_id
+    """)
+    props = {}
+    for r in cur.fetchall():
+        p = props.get(r["property_desc_id"])
+        if p is None:
+            p = props[r["property_desc_id"]] = {
+                "id": r["property_desc_id"],
+                "name": (r["property_name"] or r["property_desc_id"]).strip(),
+                "definition": r["definition"],
+                "procedure": r["procedure_desc_id"],
+                "levels": [],
+                "categories": [],
+            }
+        for lvl in LEVELS:
+            if r[lvl] and lvl not in p["levels"]:
+                p["levels"].append(lvl)
+        p["categories"].append({
+            "id": r["category_desc_id"],
+            "code": r["notation"],
+            "name": r["category_name"],
+        })
+    cur.execute("""
+        SELECT o.observation_num_id, o.property_num_id, pr.property_name,
+               o.procedure_num_id, o.unit_of_measure_id,
+               o.value_min, o.value_max
+        FROM soil_data.observation_num o
+        JOIN soil_data.property_num pr USING (property_num_id)
+        ORDER BY pr.property_name, o.procedure_num_id
+    """)
+    observations = cur.fetchall()
+    return list(props.values()), observations
+
+
 @router.get("/meta")
 async def pdb_meta(current_user: dict = Depends(get_current_user)):
     """Everything the tab needs once: whether this user may edit, the
@@ -334,50 +379,12 @@ async def pdb_meta(current_user: dict = Depends(get_current_user)):
                 FROM soil_data.project p ORDER BY p.name
             """)
             projects = cur.fetchall()
-            cur.execute("""
-                SELECT o.property_desc_id, p.property_name, p.definition,
-                       o.category_desc_id, c.notation, c.category_name,
-                       o.plot, o.surface, o.profile, o.element, o.procedure_desc_id
-                FROM soil_data.observation_desc o
-                JOIN soil_data.property_desc p USING (property_desc_id)
-                JOIN soil_data.category_desc c USING (category_desc_id)
-                ORDER BY p.property_name, o.property_desc_id,
-                         o.category_order NULLS LAST, c.notation, o.category_desc_id
-            """)
-            props = {}
-            for r in cur.fetchall():
-                p = props.get(r["property_desc_id"])
-                if p is None:
-                    p = props[r["property_desc_id"]] = {
-                        "id": r["property_desc_id"],
-                        "name": (r["property_name"] or r["property_desc_id"]).strip(),
-                        "definition": r["definition"],
-                        "procedure": r["procedure_desc_id"],
-                        "levels": [],
-                        "categories": [],
-                    }
-                for lvl in LEVELS:
-                    if r[lvl] and lvl not in p["levels"]:
-                        p["levels"].append(lvl)
-                p["categories"].append({
-                    "id": r["category_desc_id"],
-                    "code": r["notation"],
-                    "name": r["category_name"],
-                })
-            cur.execute("""
-                SELECT o.observation_num_id, o.property_num_id, pr.property_name,
-                       o.procedure_num_id, o.unit_of_measure_id,
-                       o.value_min, o.value_max
-                FROM soil_data.observation_num o
-                JOIN soil_data.property_num pr USING (property_num_id)
-                ORDER BY pr.property_name, o.procedure_num_id
-            """)
-            observations = cur.fetchall()
+            desc_properties, observations = _code_lists(cur)
     return {
         "can_edit": can_edit,
         "is_admin": bool(current_user.get("is_admin")),
         "projects": projects,
-        "desc_properties": list(props.values()),
+        "desc_properties": desc_properties,
         "observations": observations,
         "plot_types": PLOT_TYPES,
         "element_types": ELEMENT_TYPES,
@@ -1354,9 +1361,10 @@ async def public_profile_detail(profile_id: int, api_client: dict = Depends(veri
                 raise HTTPException(status_code=404, detail="Profile not found")
             out = {"profile_id": shared["profile_id"], "type": None, "positional_accuracy": None,
                    "location": None, "map_sheet_id": None, "remarks": None,
-                   "authors": [], "classifications": [], "photos": []}
+                   "authors": [], "classifications": [], "photos": [], "report": False}
             if shared["locations_only"]:
                 return out
+            out["report"] = True
             cur.execute("""SELECT site_id, type, positional_accuracy, location, map_sheet_id, remarks
                            FROM soil_data.plot WHERE plot_id = %s""", (shared["plot_id"],))
             plot = cur.fetchone()
@@ -1383,6 +1391,101 @@ async def public_profile_detail(profile_id: int, api_client: dict = Depends(veri
                         (shared["plot_id"],))
             out["photos"] = cur.fetchall()
             return out
+
+
+@public_router.get("/{profile_id}/report")
+async def public_profile_report(profile_id: int, api_client: dict = Depends(verify_api_key)):
+    """What the soil profile report is drawn from, for a published profile:
+    the record (site, surface and horizon descriptions, colours, laboratory
+    values, classification, authors, photographs) and the code lists its
+    values are read with, cut down to the ones it uses.
+
+    The rules are those of the rest of the public API. Not given for a layer
+    that shares locations only or for a profile outside the profile limit.
+    The coordinates are the ones the map shows (blurred where the layer blurs
+    them) and, with blurred coordinates, location, map sheet and positional
+    accuracy are left out. Only published projects are named, and only the
+    plot's profiles that are themselves shared are included. Internal fields
+    (sample identifiers, who uploaded a photograph) are not part of it."""
+    with get_db() as conn:
+        with conn.cursor(cursor_factory=RealDictCursor) as cur:
+            shared = _shared_profile(cur, "v.gid = %s", profile_id)
+            if not shared or shared["locations_only"]:
+                raise HTTPException(status_code=404, detail="Profile not found")
+            rec = _load_record(cur, shared["plot_id"])
+            if not rec:
+                raise HTTPException(status_code=404, detail="Profile not found")
+            # Every profile of the plot the public API shares, with the
+            # project it is shared through; the least blurred position first.
+            cur.execute("""
+                SELECT v.gid, v.profile_code, v.project_name, v.mapset_id,
+                       ST_X(v.geom) AS longitude, ST_Y(v.geom) AS latitude
+                FROM api.vw_api_profile v
+                JOIN soil_data.profile p ON p.profile_id = v.gid
+                LEFT JOIN soil_data.mapset m ON m.mapset_id = v.mapset_id
+                WHERE p.plot_id = %s AND COALESCE(m.locations_only, FALSE) = FALSE
+                ORDER BY (v.gid = %s) DESC, COALESCE(m.spatial_blur_m, 0), v.gid
+            """, (shared["plot_id"], shared["profile_id"]))
+            rows = cur.fetchall()
+            if not rows:
+                raise HTTPException(status_code=404, detail="Profile not found")
+            visible = {r["gid"] for r in rows}
+            projects, seen = [], set()
+            for r in rows:
+                if r["mapset_id"] not in seen:
+                    seen.add(r["mapset_id"])
+                    projects.append({"project_id": r["mapset_id"], "name": r["project_name"]})
+            open_place = not shared["blurred"]
+            record = {
+                "plot_id": None,
+                "plot_code": rows[0]["profile_code"],
+                "type": rec["type"],
+                "sampling_date": rec["sampling_date"],
+                "altitude": rec["altitude"],
+                "longitude": rows[0]["longitude"],
+                "latitude": rows[0]["latitude"],
+                "positional_accuracy": rec["positional_accuracy"] if open_place else None,
+                "location": rec["location"] if open_place else None,
+                "map_sheet_id": rec["map_sheet_id"] if open_place else None,
+                "remarks": rec["remarks"],
+                "projects": projects,
+                "authors": rec["authors"],
+                "desc": rec["desc"],
+                "profiles": [{
+                    "profile_id": pr["profile_id"],
+                    "profile_code": pr["profile_code"],
+                    "desc": pr["desc"],
+                    "classifications": pr["classifications"],
+                    "elements": [{k: el[k] for k in ("element_id", "horizon", "upper_depth", "lower_depth",
+                                                     "type", "remarks", "num", "desc", "colour")}
+                                 for el in pr["elements"]],
+                } for pr in rec["profiles"] if pr["profile_id"] in visible],
+                "photos": [{k: ph[k] for k in ("photo_id", "caption", "width", "height")}
+                           for ph in rec["photos"]],
+            }
+            # The code lists, cut down to what this record uses.
+            used_props = set(record["desc"]["plot"]) | set(record["desc"]["surface"])
+            used_cats = set(record["desc"]["plot"].values()) | set(record["desc"]["surface"].values())
+            used_obs = set()
+            for pr in record["profiles"]:
+                used_props |= set(pr["desc"])
+                used_cats |= set(pr["desc"].values())
+                for el in pr["elements"]:
+                    used_props |= set(el["desc"])
+                    used_cats |= set(el["desc"].values())
+                    used_obs |= set(el["num"])
+            desc_properties, observations = _code_lists(cur)
+            meta = {
+                "desc_properties": [
+                    {"id": p["id"], "name": p["name"], "levels": p["levels"],
+                     "categories": [c for c in p["categories"] if c["id"] in used_cats]}
+                    for p in desc_properties if p["id"] in used_props],
+                "observations": [
+                    {k: o[k] for k in ("observation_num_id", "property_num_id", "property_name",
+                                       "procedure_num_id", "unit_of_measure_id")}
+                    for o in observations if str(o["observation_num_id"]) in used_obs],
+            }
+    return {"record": record, "meta": meta}
 
 
 @public_router.get("/photo/{photo_id}")

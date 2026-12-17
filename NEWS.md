@@ -7,6 +7,26 @@ the change landed on `main`.
 
 ## December 2026
 
+### 2026-12-17 — Profile report on the public map
+The data panel of the map, docked on the right, now has a **Report** button
+beside the profile code. It opens the soil profile report of the *Database*
+tab for the profile shown: identification with a small location map, site
+and surface description, the profile sketch with depth plots, the horizon
+descriptions with their colours, the analytical table and the photographs.
+It can be printed or saved as PDF from there.
+
+A visitor does not need an account. The report is drawn from what the layer
+shares and follows the same rules as the rest of the profile data:
+- a project that is not published, a profile beyond the project's profile
+  limit, or a layer that shares **locations only** has no report, and the
+  button is not shown;
+- where the coordinates are **blurred**, the report shows the blurred
+  position, and location, map sheet and positional accuracy are left out;
+- only published projects are named, and sample identifiers are not part
+  of it.
+
+No database change.
+
 ### 2026-12-17 — More about a profile on the public map
 The data panel of the map shows one profile at a time when docked on the
 right. Its header had the project, the sampling date, the coordinates and the

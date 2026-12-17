@@ -153,6 +153,11 @@ class SISApiClient {
   async getProfileDetail(profileId) {
     return this.request(`/api/profile/${encodeURIComponent(profileId)}/detail`);
   }
+  // What the soil profile report of one published profile is drawn from:
+  // {record, meta}, within the privacy settings of its layer.
+  async getProfileReport(profileId) {
+    return this.request(`/api/profile/${encodeURIComponent(profileId)}/report`);
+  }
   async getProfilePhotoBlob(photoId, size) {
     const r = await fetch(`${this.baseURL}/api/profile/photo/${encodeURIComponent(photoId)}?size=${size === 'thumb' ? 'thumb' : 'full'}`,
       { headers: { 'X-API-Key': this.apiKey } });

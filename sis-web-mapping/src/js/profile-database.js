@@ -1116,10 +1116,10 @@ async function photoUrl(id, size) {
   return photoUrls.get(key);
 }
 
-function loadPhotoImages(scope) {
+function loadPhotoImages(scope, urlOf = photoUrl) {
   const jobs = [];
   scope.querySelectorAll('img[data-photo-img]').forEach((img) => {
-    jobs.push(photoUrl(Number(img.dataset.photoImg), img.dataset.size || 'thumb')
+    jobs.push(urlOf(Number(img.dataset.photoImg), img.dataset.size || 'thumb')
       .then((url) => new Promise((resolve) => {
         img.onload = resolve; img.onerror = resolve; img.src = url;
       }))
@@ -1507,8 +1507,19 @@ async function getSiteInfo() {
 async function openReport() {
   if (!S.record) return;
   if (dirty() && !(await saveForm())) return;
-  const r = S.record;
-  const site = await getSiteInfo();
+  showReport(S.record, await getSiteInfo());
+}
+
+// The same report on the public map, for a profile its layer shares: the
+// record and the code lists come from the public API (already within the
+// layer's privacy settings) and the photographs through urlOf(id, size).
+// While the Database tab is open its own, complete code lists are kept.
+export async function openSharedReport({ record, meta }, urlOf) {
+  if (!mounted) indexMeta(meta);
+  showReport(record, await getSiteInfo(), urlOf);
+}
+
+function showReport(r, site, urlOf) {
   const ov = document.createElement('div');
   ov.id = 'pdb-report';
   ov.innerHTML = reportHtml(r, site);
@@ -1524,7 +1535,7 @@ async function openReport() {
   const onKey = (ev) => { if (ev.key === 'Escape') close(); };
   document.addEventListener('keydown', onKey);
   ov.querySelector('#rp-close').addEventListener('click', close);
-  const ready = [loadPhotoImages(ov)];
+  const ready = [loadPhotoImages(ov, urlOf)];
   const mapHolder = ov.querySelector('#rp-map');
   if (mapHolder) ready.push(staticMap(mapHolder, Number(r.longitude), Number(r.latitude)));
   const printBtn = ov.querySelector('#rp-print');
