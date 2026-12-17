@@ -7,6 +7,24 @@ the change landed on `main`.
 
 ## December 2026
 
+### 2026-12-17 — More about a profile on the public map
+The data panel of the map shows one profile at a time when docked on the
+right. Its header had the project, the sampling date, the coordinates and the
+altitude. It now also shows what the *Database* tab holds under *General* and
+*Photographs*: type, positional accuracy, location, map sheet, authors with
+their organisation, remarks, soil classification and the photographs. A
+photograph opens at full size with a click. Only fields that hold a value
+are shown, so a profile with nothing more recorded looks as before.
+
+The same publishing rules apply as for the rest of the profile data:
+- a project that is not published, or a profile beyond the project's profile
+  limit, gives nothing;
+- a layer that shares **locations only** gives nothing more than the points;
+- where the coordinates are **blurred**, location, map sheet and positional
+  accuracy are left out, since they would give the position back.
+
+No database change.
+
 ### 2026-12-16 — Field texture class
 The texture class a surveyor estimates by feel can now be recorded for each
 horizon. In the *Database* tab it is the field **Texture Field Class**, in

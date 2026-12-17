@@ -148,6 +148,18 @@ class SISApiClient {
     return this.request('/api/profile');
   }
 
+  // General description of one published profile (type, location, authors,
+  // classification, photographs) for the map's data panel.
+  async getProfileDetail(profileId) {
+    return this.request(`/api/profile/${encodeURIComponent(profileId)}/detail`);
+  }
+  async getProfilePhotoBlob(photoId, size) {
+    const r = await fetch(`${this.baseURL}/api/profile/photo/${encodeURIComponent(photoId)}?size=${size === 'thumb' ? 'thumb' : 'full'}`,
+      { headers: { 'X-API-Key': this.apiKey } });
+    if (!r.ok) throw new Error(`Photo failed: ${r.status}`);
+    return r.blob();
+  }
+
   // ---- Sampling design (SoilFER three-stage CSC) ----
   async samplingSources() { return this.authenticatedRequest('/api/sampling/sources'); }
   async createSamplingDesign(payload) {

@@ -20,9 +20,12 @@ import re
 import psycopg2
 from psycopg2.extras import RealDictCursor
 
-from shared import get_db, log_audit, get_client_ip, get_current_user
+from shared import get_db, log_audit, get_client_ip, get_current_user, verify_api_key
 
 router = APIRouter(prefix="/api/pdb")
+# What the public map shows about one profile: read-only, with the API key of
+# the viewer, and only for profiles the public API already shares.
+public_router = APIRouter(prefix="/api/profile")
 
 # level → (result table, object id column, table the object lives in, its key)
 LEVELS = {
@@ -1310,3 +1313,95 @@ async def pdb_delete_photo(photo_id: int, request: Request,
     log_audit(current_user["user_id"], None, "pdb_photo_deleted",
               {"photo_id": photo_id, "plot_id": row[0]}, get_client_ip(request))
     return {"message": "Deleted"}
+
+
+# --- Public map: general description and photographs of a profile ----------
+
+def _shared_profile(cur, where: str, param) -> Optional[dict]:
+    """The profile as far as the public API shares it. api.vw_api_profile is
+    the single rule for that (published project, within its profile limit);
+    a profile outside it does not exist for this route. The privacy settings
+    of the project's profile layer come with it: a profile shared through two
+    projects takes the more open of the two, since that one is public already."""
+    cur.execute(f"""
+        SELECT p.profile_id, p.plot_id,
+               bool_and(COALESCE(m.spatial_blur_m, 0) > 0)  AS blurred,
+               bool_and(COALESCE(m.locations_only, FALSE)) AS locations_only
+        FROM api.vw_api_profile v
+        JOIN soil_data.profile p ON p.profile_id = v.gid
+        LEFT JOIN soil_data.mapset m ON m.mapset_id = v.mapset_id
+        WHERE {where}
+        GROUP BY p.profile_id, p.plot_id
+        ORDER BY p.profile_id
+        LIMIT 1
+    """, (param,))
+    return cur.fetchone()
+
+
+@public_router.get("/{profile_id}/detail")
+async def public_profile_detail(profile_id: int, api_client: dict = Depends(verify_api_key)):
+    """General description of a published profile for the map's data panel:
+    type, positional accuracy, location, map sheet, remarks, authors, soil
+    classification and the list of photographs.
+
+    A layer that shares locations only gives nothing here. Where the
+    coordinates are blurred, what would give the position back (location,
+    map sheet, positional accuracy) is left out."""
+    with get_db() as conn:
+        with conn.cursor(cursor_factory=RealDictCursor) as cur:
+            shared = _shared_profile(cur, "v.gid = %s", profile_id)
+            if not shared:
+                raise HTTPException(status_code=404, detail="Profile not found")
+            out = {"profile_id": shared["profile_id"], "type": None, "positional_accuracy": None,
+                   "location": None, "map_sheet_id": None, "remarks": None,
+                   "authors": [], "classifications": [], "photos": []}
+            if shared["locations_only"]:
+                return out
+            cur.execute("""SELECT site_id, type, positional_accuracy, location, map_sheet_id, remarks
+                           FROM soil_data.plot WHERE plot_id = %s""", (shared["plot_id"],))
+            plot = cur.fetchone()
+            out["type"] = plot["type"]
+            out["remarks"] = plot["remarks"]
+            if not shared["blurred"]:
+                out["positional_accuracy"] = plot["positional_accuracy"]
+                out["location"] = plot["location"]
+                out["map_sheet_id"] = plot["map_sheet_id"]
+            orgs = {x["individual_id"]: x["organisations"]
+                    for x in _project_people(cur, plot["site_id"])}
+            cur.execute("""SELECT individual_id FROM soil_data.ind_x_plot
+                           WHERE plot_id = %s ORDER BY lower(individual_id), individual_id""",
+                        (shared["plot_id"],))
+            out["authors"] = [{"name": a["individual_id"],
+                               "organisations": orgs.get(a["individual_id"], [])}
+                              for a in cur.fetchall()]
+            cur.execute("""SELECT system, version, name FROM soil_data.profile_classification
+                           WHERE profile_id = %s ORDER BY lower(system), version""",
+                        (shared["profile_id"],))
+            out["classifications"] = cur.fetchall()
+            cur.execute("""SELECT photo_id, caption, width, height FROM api.profile_photo
+                           WHERE plot_id = %s ORDER BY display_order, photo_id""",
+                        (shared["plot_id"],))
+            out["photos"] = cur.fetchall()
+            return out
+
+
+@public_router.get("/photo/{photo_id}")
+async def public_profile_photo(photo_id: int, size: str = "full",
+                               api_client: dict = Depends(verify_api_key)):
+    """One photograph of a published profile (the stored JPEG carries no
+    metadata). Not served for a layer that shares locations only."""
+    col = "thumbnail" if size == "thumb" else "image"
+    with get_db() as conn:
+        with conn.cursor(cursor_factory=RealDictCursor) as cur:
+            shared = _shared_profile(
+                cur, "p.plot_id = (SELECT plot_id FROM api.profile_photo WHERE photo_id = %s)",
+                photo_id)
+            if not shared or shared["locations_only"]:
+                raise HTTPException(status_code=404, detail="Photograph not found")
+            cur.execute(f"SELECT {col} AS data FROM api.profile_photo WHERE photo_id = %s", (photo_id,))
+            row = cur.fetchone()
+    if not row:
+        raise HTTPException(status_code=404, detail="Photograph not found")
+    return Response(content=bytes(row["data"]), media_type="image/jpeg",
+                    headers={"Cache-Control": "private, max-age=3600",
+                             "X-Content-Type-Options": "nosniff"})

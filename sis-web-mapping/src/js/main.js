@@ -2840,6 +2840,110 @@ function panMapToSelectedProfiles() {
 // refresh doesn't rewrite the very list being navigated.
 let _suppressPanelRefresh = false;
 
+// ---- Data panel: general description and photographs of a profile ----
+// What the Database tab shows under General and Photographs, as far as the
+// API shares it for a published profile. Fetched once per profile and kept:
+// the panel is redrawn on every map move.
+const profileDetails = Object.create(null);     // profile id → detail, or null when there is none
+const profileDetailLoads = Object.create(null); // profile id → request under way
+const profilePhotoUrls = Object.create(null);   // "photo id|size" → object URL
+
+// Only what holds a value is drawn: an empty field is left out, and a
+// profile with nothing more to tell keeps the short header.
+function profileDetailHtml(d) {
+  if (!d) return '';
+  const has = v => v != null && String(v).trim() !== '';
+  const cell = (label, value, cls) =>
+    `<div${cls ? ` class="${cls}"` : ''}><span class="pd-m-l">${escapeHtml(label)}</span><span class="pd-m-v">${escapeHtml(String(value))}</span></div>`;
+  const parts = [];
+  if (has(d.type)) parts.push(cell(t('a.db.type'), d.type));
+  if (has(d.positional_accuracy)) parts.push(cell(t('a.db.accuracy'), d.positional_accuracy));
+  if (has(d.location)) parts.push(cell(t('a.db.location'), d.location, 'pd-m-wide'));
+  if (has(d.map_sheet_id)) parts.push(cell(t('a.db.mapSheet'), d.map_sheet_id, 'pd-m-wide'));
+  const authors = (d.authors || []).filter(a => has(a.name)).map(a => {
+    const orgs = (a.organisations || []).filter(has);
+    return orgs.length ? `${a.name} (${orgs.join(', ')})` : a.name;
+  });
+  if (authors.length) parts.push(cell(t('a.db.authors'), authors.join('; '), 'pd-m-wide'));
+  if (has(d.remarks)) parts.push(cell(t('a.db.remarks'), d.remarks, 'pd-m-wide'));
+  const cls = (d.classifications || []).filter(c => has(c.name));
+  if (cls.length) {
+    parts.push(`<div class="pd-m-wide"><span class="pd-m-l">${escapeHtml(t('a.db.classification'))}</span>
+      <div class="pd-m-cls">${cls.map(c =>
+        `<span class="pd-m-cls-s">${escapeHtml([c.system, c.version].filter(has).join(' '))}</span><span class="pd-m-cls-n">${escapeHtml(c.name)}</span>`).join('')}</div></div>`);
+  }
+  const photos = d.photos || [];
+  if (photos.length) {
+    parts.push(`<div class="pd-m-wide"><span class="pd-m-l">${escapeHtml(t('a.db.photos'))}</span>
+      <div class="pd-m-photos">${photos.map(ph => {
+        const cap = has(ph.caption) ? escapeHtml(ph.caption) : '';
+        return `<button type="button" class="pd-m-photo" data-pd-photo="${Number(ph.photo_id)}" data-caption="${cap}" title="${cap}" aria-label="${cap || escapeHtml(t('a.db.photos'))}"><img alt="${cap}"></button>`;
+      }).join('')}</div></div>`);
+  }
+  return parts.length ? `<div class="pd-report-meta pd-report-more">${parts.join('')}</div>` : '';
+}
+
+function profilePhotoUrl(photoId, size) {
+  const key = `${photoId}|${size}`;
+  if (!profilePhotoUrls[key]) {
+    profilePhotoUrls[key] = api.getProfilePhotoBlob(photoId, size)
+      .then(blob => URL.createObjectURL(blob))
+      .catch(e => { delete profilePhotoUrls[key]; throw e; });
+  }
+  return profilePhotoUrls[key];
+}
+
+// Fill the detail blocks now in the panel: from memory when the profile was
+// seen before, otherwise once the answer is in (the card may have been
+// redrawn meanwhile, so it is looked up again by profile id).
+function fillProfileDetails() {
+  const root = document.getElementById('profiles-data-forms');
+  if (!root) return;
+  root.querySelectorAll('[data-pd-detail]').forEach(holder => {
+    const id = holder.dataset.pdDetail;
+    if (!id) return;
+    if (id in profileDetails) {
+      if (!holder.dataset.filled) {
+        holder.innerHTML = profileDetailHtml(profileDetails[id]);
+        holder.dataset.filled = '1';
+      }
+      holder.querySelectorAll('[data-pd-photo]').forEach(btn => {
+        const img = btn.querySelector('img');
+        if (!img || img.getAttribute('src')) return;
+        profilePhotoUrl(btn.dataset.pdPhoto, 'thumb')
+          .then(url => { img.src = url; })
+          .catch(() => { btn.remove(); });
+      });
+      return;
+    }
+    if (profileDetailLoads[id]) return;
+    profileDetailLoads[id] = api.getProfileDetail(id)
+      .then(d => { profileDetails[id] = d; })
+      .catch(() => { profileDetails[id] = null; })   // nothing shared, or not reachable: short header
+      .then(() => { delete profileDetailLoads[id]; fillProfileDetails(); });
+  });
+}
+
+// A photograph at full size over the page; a click or Escape closes it.
+function showProfilePhoto(photoId, caption) {
+  const old = document.getElementById('pd-photo-view');
+  if (old) old.remove();
+  const view = document.createElement('div');
+  view.id = 'pd-photo-view';
+  view.className = 'pd-photo-view';
+  view.setAttribute('role', 'dialog');
+  view.setAttribute('aria-modal', 'true');
+  view.innerHTML = `<figure><img alt="${escapeHtml(caption || '')}">${caption ? `<figcaption>${escapeHtml(caption)}</figcaption>` : ''}</figure>`;
+  const close = () => { view.remove(); document.removeEventListener('keydown', onKey); };
+  const onKey = (e) => { if (e.key === 'Escape') close(); };
+  view.addEventListener('click', close);
+  document.addEventListener('keydown', onKey);
+  document.body.appendChild(view);
+  profilePhotoUrl(photoId, 'full')
+    .then(url => { const img = view.querySelector('img'); if (img) img.src = url; })
+    .catch(close);
+}
+
 // Draw, per property column of the profile report, a smooth curve through
 // the values down the depth rows (x = value within the column's own range,
 // y = depth row centre) — the classic soil-profile depth plot.
@@ -3293,6 +3397,11 @@ function ensureProfilesDataModal() {
   });
   // Row selection from the form view (right dock) — same behaviour as tbody.
   document.getElementById('profiles-data-forms').addEventListener('click', (e) => {
+    const photo = e.target.closest('[data-pd-photo]');
+    if (photo) {
+      showProfilePhoto(photo.dataset.pdPhoto, photo.dataset.caption || '');
+      return;
+    }
     const pill = e.target.closest('[data-pd-prop]');
     if (pill) {
       const c = pill.dataset.pdProp;
@@ -3750,6 +3859,13 @@ function renderProfilesDataTable() {
           ].filter(([, v]) => v !== '');
           const metaHtml = metaFields.length ? `<div class="pd-report-meta">${metaFields.map(([l, v]) =>
             `<div><span class="pd-m-l">${escapeHtml(l)}</span><span class="pd-m-v">${escapeHtml(v)}</span></div>`).join('')}</div>` : '';
+          // More about the profile (type, location, authors, classification,
+          // photographs): drawn at once when already known, else filled in
+          // by fillProfileDetails() when the answer arrives.
+          const pid = (info.profile_id != null && info.profile_id !== '') ? String(info.profile_id) : '';
+          const known = pid && (pid in profileDetails);
+          const moreHtml = pid
+            ? `<div data-pd-detail="${escapeHtml(pid)}"${known ? ' data-filled="1"' : ''}>${known ? profileDetailHtml(profileDetails[pid]) : ''}</div>` : '';
 
           const gHead = '<div class="pd-g-h"></div>' + selProps.map(c => {
             const meta = (columnMeta && columnMeta[c]) || { line1: c, line2: '' };
@@ -3779,12 +3895,14 @@ function renderProfilesDataTable() {
             <div class="pd-report-head">
               <div class="pd-report-code">${escapeHtml(p.code)}</div>
               ${metaHtml}
+              ${moreHtml}
             </div>
             ${pillsBar}
             ${grid}
           </div>`;
         }).join('')
       : `<div class="empty-state" style="padding:14px;">${t('profiles.noObservations')}</div>`);
+    fillProfileDetails();
     requestAnimationFrame(drawProfileSplines);
   }
 

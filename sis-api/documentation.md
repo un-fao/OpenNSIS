@@ -226,6 +226,8 @@ These are the data endpoints `sis-web-mapping` consumes.
 | GET    | `/api/setting`                                | App settings                                       |
 | GET    | `/api/profile/blur`                           | Per-layer privacy flags (blur / locations-only) so the map can indicate them |
 | GET    | `/api/profile/symbology`                      | Per-project marker symbology for the map view      |
+| GET    | `/api/profile/{profile_id}/detail`            | General description of one published profile for the map's data panel: `type`, `positional_accuracy`, `location`, `map_sheet_id`, `remarks`, `authors` (name, organisations), `classifications` (system, version, name) and `photos` (id, caption, size). 404 for a profile `/api/profile` does not list; all empty for a locations-only layer; `location`, `map_sheet_id` and `positional_accuracy` left out where coordinates are blurred |
+| GET    | `/api/profile/photo/{photo_id}?size=thumb\|full` | A photograph of a published profile (JPEG without metadata); 404 for a locations-only layer |
 | GET    | `/api/admin-divisions`                        | Published administrative division layers + symbology |
 | GET    | `/api/admin-divisions/{id}/geojson`           | FeatureCollection of one published division layer  |
 | GET    | `/api/sampling/public`                        | Published sampling-design layers for the map viewer |

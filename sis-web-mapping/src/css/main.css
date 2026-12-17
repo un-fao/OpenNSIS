@@ -1933,6 +1933,39 @@ h1, h2, h3, h4, h5 { font-family: var(--font-display); letter-spacing: -0.01em; 
     white-space: nowrap;
 }
 .pd-report-code { font-size: 1.45em; }
+/* More about the profile under the short header: fields that run over the
+   full width and may wrap, soil classification, photographs. */
+.pd-report-more { margin-top: 12px; padding-top: 10px;
+    border-top: 1px solid color-mix(in srgb, var(--color-border) 60%, transparent); }
+.pd-m-wide { grid-column: 1 / -1; min-width: 0; }
+.pd-m-wide .pd-m-v {
+    font-family: inherit;
+    font-weight: 500;
+    font-size: 1em;
+    line-height: 1.4;
+    white-space: normal;
+    overflow: visible;
+    overflow-wrap: anywhere;
+}
+.pd-m-cls { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 3px 12px; margin-top: 2px; }
+.pd-m-cls-s { color: var(--color-text-muted); font-size: .92em; }
+.pd-m-cls-n { font-weight: 600; overflow-wrap: anywhere; }
+.pd-m-photos { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+.pd-m-photo {
+    width: 76px; height: 76px; padding: 0; border: 1px solid var(--color-border);
+    border-radius: 6px; overflow: hidden; cursor: zoom-in;
+    background: color-mix(in srgb, var(--color-border) 35%, transparent);
+}
+.pd-m-photo img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.pd-m-photo img:not([src]) { visibility: hidden; }
+.pd-m-photo:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 2px; }
+.pd-photo-view {
+    position: fixed; inset: 0; z-index: 10000; display: flex; align-items: center; justify-content: center;
+    padding: 24px; background: rgba(0, 0, 0, 0.82); cursor: zoom-out;
+}
+.pd-photo-view figure { margin: 0; max-width: 100%; max-height: 100%; display: flex; flex-direction: column; align-items: center; gap: 10px; }
+.pd-photo-view img { max-width: 100%; max-height: calc(100vh - 110px); border-radius: 6px; box-shadow: 0 10px 40px rgba(0, 0, 0, 0.5); }
+.pd-photo-view figcaption { color: #fff; font-size: .95em; text-align: center; max-width: 70ch; }
 .pd-form-card .pd-prop-pills {
     margin: 0;
     padding: 10px 12px;

@@ -35,7 +35,8 @@ from shared import (
     Setting, SettingCreate, SettingUpdate, APIClient, APIClientCreate,
     get_current_user, get_current_admin_user, verify_api_key,
 )
-from profile_db import router as profile_db_router, ensure_profile_container, user_can_edit
+from profile_db import (router as profile_db_router, public_router as profile_public_router,
+                        ensure_profile_container, user_can_edit)
 
 # /docs, /redoc, /openapi.json reveal the full API surface. Off by default;
 # set ENABLE_DOCS=true in the env to re-enable for local development.
@@ -66,6 +67,8 @@ app.add_middleware(
 
 # Admin Panel → Database tab (browse / edit profile data, photographs).
 app.include_router(profile_db_router)
+# Public map → data panel (general description and photographs of a published profile).
+app.include_router(profile_public_router)
 
 
 @app.on_event("startup")
