@@ -2924,24 +2924,82 @@ function fillProfileDetails() {
   });
 }
 
-// A photograph at full size over the page; a click or Escape closes it.
-function showProfilePhoto(photoId, caption) {
+// The photographs of a profile at full size over the page. With more than
+// one, a click on the right or left half of the picture, the arrows at the
+// edges and the arrow keys step to the next or previous one (the other way
+// round in a right-to-left language, like the thumbnails). Escape, the close
+// button or a click beside the picture closes it.
+function showProfilePhoto(photos, start) {
   const old = document.getElementById('pd-photo-view');
-  if (old) old.remove();
+  if (old && old._close) old._close();
+  if (!photos || !photos.length) return;
+  const many = photos.length > 1;
+  const rtl = document.documentElement.dir === 'rtl';
+  let index = Math.min(Math.max(start || 0, 0), photos.length - 1);
+
   const view = document.createElement('div');
   view.id = 'pd-photo-view';
-  view.className = 'pd-photo-view';
+  view.className = 'pd-photo-view' + (many ? ' many' : '');
   view.setAttribute('role', 'dialog');
   view.setAttribute('aria-modal', 'true');
-  view.innerHTML = `<figure><img alt="${escapeHtml(caption || '')}">${caption ? `<figcaption>${escapeHtml(caption)}</figcaption>` : ''}</figure>`;
-  const close = () => { view.remove(); document.removeEventListener('keydown', onKey); };
-  const onKey = (e) => { if (e.key === 'Escape') close(); };
-  view.addEventListener('click', close);
-  document.addEventListener('keydown', onKey);
+  view.innerHTML = `
+    <button type="button" class="pd-pv-close" data-pv="close" aria-label="${escapeHtml(t('a.close'))}" title="${escapeHtml(t('a.close'))}">×</button>
+    ${many ? `<button type="button" class="pd-pv-nav pd-pv-prev" data-pv="prev" aria-label="${escapeHtml(t('a.db.prev'))}" title="${escapeHtml(t('a.db.prev'))}">‹</button>` : ''}
+    <figure><img alt=""><figcaption></figcaption></figure>
+    ${many ? `<button type="button" class="pd-pv-nav pd-pv-next" data-pv="next" aria-label="${escapeHtml(t('a.db.next'))}" title="${escapeHtml(t('a.db.next'))}">›</button>` : ''}`;
+  const img = view.querySelector('img');
+  const cap = view.querySelector('figcaption');
+
+  const show = () => {
+    const ph = photos[index];
+    const shown = index;
+    img.removeAttribute('src');
+    img.alt = ph.caption || '';
+    cap.textContent = [many ? `${index + 1} / ${photos.length}` : '', ph.caption || ''].filter(Boolean).join(' · ');
+    profilePhotoUrl(ph.id, 'full')
+      .then(url => { if (index === shown && view.isConnected) img.src = url; })   // a slow picture must not replace a later one
+      .catch(() => { if (index === shown && !many) close(); });
+    if (many) {                                                                    // have the neighbours ready
+      [index + 1, index - 1].forEach(k => {
+        profilePhotoUrl(photos[(k + photos.length) % photos.length].id, 'full').catch(() => {});
+      });
+    }
+  };
+  const step = (d) => {
+    if (!many) return;
+    index = (index + d + photos.length) % photos.length;
+    show();
+  };
+  const onKey = (e) => {
+    // the viewer is on top: keys go to it alone (not to the map or the panel)
+    if (e.key === 'Escape') { e.stopPropagation(); close(); return; }
+    if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+      e.preventDefault();
+      e.stopPropagation();
+      step((e.key === 'ArrowRight') !== rtl ? 1 : -1);
+    }
+  };
+  function close() { view.remove(); document.removeEventListener('keydown', onKey, true); }
+  view._close = close;
+
+  view.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-pv]');
+    if (btn) {
+      if (btn.dataset.pv === 'close') close();
+      else step(btn.dataset.pv === 'next' ? 1 : -1);
+      return;
+    }
+    if (many && e.target === img) {
+      const r = img.getBoundingClientRect();
+      const rightHalf = e.clientX >= r.left + r.width / 2;
+      step(rightHalf !== rtl ? 1 : -1);
+      return;
+    }
+    close();
+  });
+  document.addEventListener('keydown', onKey, true);
   document.body.appendChild(view);
-  profilePhotoUrl(photoId, 'full')
-    .then(url => { const img = view.querySelector('img'); if (img) img.src = url; })
-    .catch(close);
+  show();
 }
 
 // Draw, per property column of the profile report, a smooth curve through
@@ -3399,7 +3457,10 @@ function ensureProfilesDataModal() {
   document.getElementById('profiles-data-forms').addEventListener('click', (e) => {
     const photo = e.target.closest('[data-pd-photo]');
     if (photo) {
-      showProfilePhoto(photo.dataset.pdPhoto, photo.dataset.caption || '');
+      // every photograph of this profile, in the order of the thumbnails
+      const all = [...photo.parentElement.querySelectorAll('[data-pd-photo]')];
+      showProfilePhoto(all.map(b => ({ id: b.dataset.pdPhoto, caption: b.dataset.caption || '' })),
+                       all.indexOf(photo));
       return;
     }
     const pill = e.target.closest('[data-pd-prop]');

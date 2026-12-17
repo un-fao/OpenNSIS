@@ -12,9 +12,15 @@ The data panel of the map shows one profile at a time when docked on the
 right. Its header had the project, the sampling date, the coordinates and the
 altitude. It now also shows what the *Database* tab holds under *General* and
 *Photographs*: type, positional accuracy, location, map sheet, authors with
-their organisation, remarks, soil classification and the photographs. A
-photograph opens at full size with a click. Only fields that hold a value
-are shown, so a profile with nothing more recorded looks as before.
+their organisation, remarks, soil classification and the photographs. Only
+fields that hold a value are shown, so a profile with nothing more recorded
+looks as before.
+
+A photograph opens at full size with a click. When a profile has several, a
+click on the right or left half of the picture, the arrows at the edges of
+the screen or the arrow keys of the keyboard step to the next or the
+previous one. Escape, the close button or a click beside the picture closes
+the view.
 
 The same publishing rules apply as for the rest of the profile data:
 - a project that is not published, or a profile beyond the project's profile

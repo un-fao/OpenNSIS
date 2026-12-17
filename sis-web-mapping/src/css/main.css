@@ -1961,11 +1961,32 @@ h1, h2, h3, h4, h5 { font-family: var(--font-display); letter-spacing: -0.01em; 
 .pd-m-photo:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 2px; }
 .pd-photo-view {
     position: fixed; inset: 0; z-index: 10000; display: flex; align-items: center; justify-content: center;
-    padding: 24px; background: rgba(0, 0, 0, 0.82); cursor: zoom-out;
+    padding: 24px 76px; background: rgba(0, 0, 0, 0.82); cursor: zoom-out;
 }
 .pd-photo-view figure { margin: 0; max-width: 100%; max-height: 100%; display: flex; flex-direction: column; align-items: center; gap: 10px; }
-.pd-photo-view img { max-width: 100%; max-height: calc(100vh - 110px); border-radius: 6px; box-shadow: 0 10px 40px rgba(0, 0, 0, 0.5); }
-.pd-photo-view figcaption { color: #fff; font-size: .95em; text-align: center; max-width: 70ch; }
+.pd-photo-view img { max-width: 100%; max-height: calc(100vh - 110px); min-width: 80px; min-height: 80px; border-radius: 6px; box-shadow: 0 10px 40px rgba(0, 0, 0, 0.5); }
+.pd-photo-view img:not([src]) { visibility: hidden; }
+.pd-photo-view.many img { cursor: pointer; }
+.pd-photo-view figcaption { color: #fff; font-size: .95em; text-align: center; max-width: 70ch; min-height: 1.3em; }
+/* Close, and previous / next at the two edges (only with several pictures). */
+.pd-photo-view button {
+    position: absolute; border: none; color: #fff; cursor: pointer; line-height: 1;
+    background: rgba(255, 255, 255, 0.12); font-family: inherit;
+    display: flex; align-items: center; justify-content: center;
+}
+.pd-photo-view button:hover { background: rgba(255, 255, 255, 0.26); }
+.pd-photo-view button:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.pd-pv-close { top: 14px; right: 16px; width: 40px; height: 40px; border-radius: 50%; font-size: 26px; }
+.pd-pv-nav { top: 50%; transform: translateY(-50%); width: 52px; height: 96px; border-radius: 10px; font-size: 46px; padding-bottom: 6px; }
+.pd-pv-prev { left: 12px; }
+.pd-pv-next { right: 12px; }
+html[dir="rtl"] .pd-pv-close { right: auto; left: 16px; }
+html[dir="rtl"] .pd-pv-prev { left: auto; right: 12px; }
+html[dir="rtl"] .pd-pv-next { right: auto; left: 12px; }
+@media (max-width: 640px) {
+    .pd-photo-view { padding: 16px 8px; }
+    .pd-pv-nav { width: 40px; height: 72px; font-size: 36px; }
+}
 .pd-form-card .pd-prop-pills {
     margin: 0;
     padding: 10px 12px;
