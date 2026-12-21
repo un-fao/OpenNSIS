@@ -1,0 +1,619 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OpenNSIS Version 26.12 Release Note (December 2026)</title>
+<link rel="stylesheet" href="../release-note.css">
+<style>
+/* Footer of the PDF: the one part of the layout that names the release. */
+@page {
+  size: A4;
+  margin: 22mm 22mm 24mm 22mm;
+  @bottom-left  { content: "OpenNSIS Version 26.12 Release Note (December 2026)"; font: italic 8.5pt "Helvetica Neue", Helvetica, Arial, "Liberation Sans", sans-serif; color: #333; }
+  @bottom-right { content: counter(page); font: 8.5pt "Helvetica Neue", Helvetica, Arial, "Liberation Sans", sans-serif; color: #333; }
+}
+</style>
+</head>
+<body>
+<div class="sheet">
+
+<!-- ===================================================================== cover -->
+<header class="cover">
+  <div class="org">Food and Agriculture Organization<br>of the United Nations</div>
+  <div class="title">
+    <h1>Release Note OpenNSIS</h1>
+    <p>Version 26.12</p>
+    <p>December 2026</p>
+    <p class="draft">Draft for review, 21 December 2026</p>
+  </div>
+  <div class="date">December 2026</div>
+</header>
+
+<!-- ================================================================== abstract -->
+<section class="front" id="abstract">
+  <h1>Abstract</h1>
+  <p>OpenNSIS, the Open National Soil Information System, is open-source software with which a country or an organisation hosts and shares its soil data. An installation offers a public website with a map viewer and a metadata catalogue, standard web services for maps and data, and an Admin Panel for the people who manage the data. Each installation can take part in the federation of the Global Soil Information System (GloSIS).</p>
+  <p>Version 26.12 is the first release of OpenNSIS that carries a version number. As the first release note, this document presents the whole system as it stands in December 2026: the public pages, the map viewer and, tab by tab, the Admin Panel. The notes of later releases will describe what each of them changes.</p>
+
+  <div class="updates">
+    <h2>Features of version 26.12</h2>
+    <ol>
+      <li><strong>Public website</strong>
+        <p>A website that is live from the first day: home page, About, People and Contact pages, News, a Catalogue of the published maps and data, and a Statistics page.</p></li>
+      <li><strong>Map viewer</strong>
+        <p>Soil property maps, soil profiles, sampling designs and boundary layers on one map, with legends, the data of each profile, photographs and a printable profile report.</p></li>
+      <li><strong>Admin Panel</strong>
+        <p>Nine tabs for the people who manage the system, and three kinds of account: administrator, user and data editor.</p></li>
+      <li><strong>Administration tab</strong>
+        <p>Laboratory connections, administrative division layers, user accounts, the software version and the connection to the GloSIS Discovery Hub.</p></li>
+      <li><strong>Website tab</strong>
+        <p>The editor of the public website: title, logo and colours, the content of every page, news posts, and the opening view of the map.</p></li>
+      <li><strong>Projects tab</strong>
+        <p>Projects group soil profiles and maps and carry their description and the people and organisations to be credited.</p></li>
+      <li><strong>Sampling design tab</strong>
+        <p>Soil sampling designs made with the three-stage method of the SoilFER programme, published as map layers and exported for field work.</p></li>
+      <li><strong>Soil profiles tab</strong>
+        <p>Soil profile data are brought in from a CSV file or from a laboratory, standardised, validated and ingested. Each project has its own publication and privacy settings.</p></li>
+      <li><strong>Database tab</strong>
+        <p>The soil profile data as stored in the database, browsed and edited as a list or one profile at a time, with the field description after the FAO Guidelines for Soil Description, soil classification, authors, Munsell colours, photographs and a profile report.</p></li>
+      <li><strong>Rasters tab</strong>
+        <p>Soil maps are uploaded as GeoTIFF files, catalogued with their metadata, styled with a legend editor and published as map layers and web services. Scanned paper maps are shown in their own colours.</p></li>
+      <li><strong>Raster calculator tab</strong>
+        <p>Recipes that combine published maps into a new map, for example a suitability score.</p></li>
+      <li><strong>Sharing data: controls, web services and the GloSIS federation</strong>
+        <p>Licences, sharing controls, standard OGC web services, the metadata catalogue and the federation of national systems.</p></li>
+      <li><strong>Languages and appearance</strong>
+        <p>Seven interface languages, among them Arabic with pages laid out from right to left, and a light and a dark theme.</p></li>
+      <li><strong>Versions, installation and updates</strong>
+        <p>Releases are numbered by year and month. A server follows the latest release, and an update keeps the data and saves a copy of the database first.</p></li>
+    </ol>
+  </div>
+</section>
+
+<!-- ========================================================= table of contents -->
+<section class="front" id="contents">
+  <h1>Table of contents</h1>
+  <ol id="toc"></ol>
+</section>
+
+<main>
+
+<!-- ======================================================================== 1 -->
+<section class="chapter">
+  <h1 id="c1">1. Public website</h1>
+  <p>Every installation of OpenNSIS serves a public website at its address. A new installation is live from the first day, with a header and a footer that link every page, a default picture and built-in texts. The pages are Home, About, News, Map, Catalogue, Statistics, People and Contact. All of them are published by default, and each can be hidden or published again from the Admin Panel (chapter 5). The map viewer is described in chapter 2.</p>
+  <p>The interface of the website is available in seven languages (chapter 13). The content that an installation writes itself, such as the texts of the pages, the news and the titles of the maps, is shown as it was entered.</p>
+
+  <h2 id="c1-1">1.1 Home page</h2>
+  <p>The home page opens with a picture across the full width, a headline and a subtitle, and two buttons that lead to the map viewer and to the data (Fig. 1.1). Below, three cards link to the map, to the catalogue and to the statistics, and a band presents the system in the words of the institution. A footer closes every public page.</p>
+  <figure class="w70">
+    <img src="img/fig-1-1-home-page.jpg" alt="The upper part of the home page of a demonstration instance: a picture of hands holding soil with the headline SoilFER Soil Information System, and three cards linking to the map, the catalogue and the statistics.">
+    <figcaption><span class="n">Figure 1.1.</span> The upper part of the home page of a demonstration instance.</figcaption>
+  </figure>
+
+  <h2 id="c1-2">1.2 About, People and Contact</h2>
+  <p>The About page holds a free text about the system or the institution. The People page presents the team as cards with a photograph, a name, a position, an e-mail address and a telephone number. The Contact page shows a postal address, an e-mail address and a telephone number, followed by a free text. Until real content is written these pages show a short default text.</p>
+
+  <h2 id="c1-3">1.3 News</h2>
+  <p>The News page lists the posts of the institution, newest first, each with its title, author, date, text, pictures and tags (Fig. 1.2). A visitor can search the posts, with the matched text highlighted, and narrow the list by year and by tag.</p>
+  <figure class="w80">
+    <img src="img/fig-1-2-news.png" alt="The News page with a post titled Soil data as a national asset, and on the right a search box and filters by year and by tag.">
+    <figcaption><span class="n">Figure 1.2.</span> The News page, with the search box and the filters by year and by tag on the right.</figcaption>
+  </figure>
+
+  <h2 id="c1-4">1.4 Catalogue</h2>
+  <p>The Catalogue page lists every metadata record of the installation as a card: a small picture of the map, the title, the type of resource, the theme, the licence, the year and the keywords, with the links to download the GeoTIFF file and to the WMS service (Fig. 1.3). A search box and filters by year and by keyword narrow the list. A click on a record opens its full metadata: abstract, preview, identification, spatial details, statistics, contacts, online resources and the record itself as an XML file.</p>
+  <p>The page is fed from the metadata catalogue of the installation, the same catalogue that other systems read through standard services (chapter 12).</p>
+  <figure>
+    <img src="img/fig-1-3-catalogue.jpg" alt="The Catalogue page with cards for the records Carbon organic 2026 and Clay texture fraction 2026, each with resource type, year, keywords, licence and links, and filters on the right.">
+    <figcaption><span class="n">Figure 1.3.</span> The Catalogue page. Each record shows its type, year, keywords and licence, with the links to the file and to the web service.</figcaption>
+  </figure>
+
+  <h2 id="c1-5">1.5 Statistics</h2>
+  <p>The Statistics page summarises what the installation publishes: the number of projects, soil profiles, soil properties, measurements and maps, the profiles and maps of each project, the most measured properties, the profiles sampled per year, the distribution of the depths of the observations and the range of values of each property (Fig. 1.4).</p>
+  <p>The page counts published data only and follows the same rules as the map: a project that is not published is neither listed nor counted.</p>
+  <figure class="w70">
+    <img src="img/fig-1-4-statistics.png" alt="The Statistics page with five counters and charts of profiles per project, rasters per project, top measured properties, profiles sampled per year, observation depth distribution and value range per property.">
+    <figcaption><span class="n">Figure 1.4.</span> The Statistics page.</figcaption>
+  </figure>
+</section>
+
+<!-- ======================================================================== 2 -->
+<section class="chapter">
+  <h1 id="c2">2. Map viewer</h1>
+  <p>The map viewer shows the published soil data of the installation on one map: soil property maps (rasters), soil profiles, sampling designs and the boundaries of administrative divisions (Fig. 2.1). A visitor does not need an account.</p>
+
+  <h2 id="c2-1">2.1 Layers</h2>
+  <p>The layer panel, on the left, lists what can be shown:</p>
+  <ul>
+    <li><strong>Soil profiles</strong>, one entry per project, with the links to its metadata and to download its data.</li>
+    <li><strong>Soil property maps</strong>, grouped by theme and by soil property. Keywords filter the list, and each property offers its years and depth intervals. Each map has links to its metadata and to download the file.</li>
+    <li><strong>Sampling designs</strong> that have been published (chapter 7).</li>
+    <li><strong>Base layers</strong>: the boundary layers of the administrative divisions (chapter 4) and the background map, to be chosen among satellite imagery, a street map and two terrain maps.</li>
+  </ul>
+  <p>A slider sets the opacity of the soil property map. The panel can be collapsed to leave the whole window to the map.</p>
+  <figure>
+    <img src="img/fig-2-1-map-viewer.jpg" alt="The map viewer with the layer panel on the left, a soil organic carbon map with its legend, soil profile markers and a floating table of data.">
+    <figcaption><span class="n">Figure 2.1.</span> The map viewer, with the layer panel, a soil property map and its legend, the soil profiles and the data panel as a floating table.</figcaption>
+  </figure>
+
+  <h2 id="c2-2">2.2 Soil property maps and their legend</h2>
+  <p>A soil property map is drawn with its legend beside it. While the pointer moves over the map, a cursor on the legend shows the value under the pointer, and a click returns that value. The maps are drawn from small tiles of which the server keeps a copy, so that moving across the map loads only what comes into view and a place already visited is shown again at once.</p>
+
+  <h2 id="c2-3">2.3 Soil profiles and the data panel</h2>
+  <p>Soil profiles are shown as markers, grouped when they are close together, with a symbol that can differ from project to project. The data panel shows the data of the profiles in view. It can float over the map, be docked along the bottom as a table, or be docked on the right, where it shows one profile at a time (Fig. 2.2):</p>
+  <ul>
+    <li>the project, the sampling date, the coordinates and the altitude;</li>
+    <li>the type of profile, the positional accuracy, the location in words, the map sheet, the authors with their organisation, the remarks and the soil classification, where they are recorded;</li>
+    <li>the photographs;</li>
+    <li>the analytical results of each soil property, by depth.</li>
+  </ul>
+  <p>Only fields that hold a value are shown.</p>
+  <figure>
+    <img src="img/fig-2-2-profile-on-the-map.jpg" alt="The public map with the data panel docked on the right, showing profile US-DUMMY-01 with its details, two photographs and a Report button.">
+    <figcaption><span class="n">Figure 2.2.</span> A profile in the data panel docked on the right: details, photographs and the Report button beside the profile code. The profiles shown in this and the following figures are invented for demonstration.</figcaption>
+  </figure>
+
+  <h2 id="c2-4">2.4 Photographs and profile report</h2>
+  <p>A click on a photograph opens it at full size (Fig. 2.3). When a profile has several photographs, a click on the right or on the left half of the picture, the arrows at the edges of the screen or the arrow keys of the keyboard step to the next or to the previous one.</p>
+  <figure class="w90">
+    <img src="img/fig-2-3-photograph.jpg" alt="A photograph of a soil profile with a measuring tape, opened at full size over the map, with arrows to the previous and next photograph.">
+    <figcaption><span class="n">Figure 2.3.</span> A photograph opened at full size from the data panel.</figcaption>
+  </figure>
+  <p>The button <span class="ui">Report</span>, beside the profile code, opens the soil profile report (Fig. 2.4): identification with a small location map, description of the site and of the soil surface, a sketch of the profile with depth plots, the descriptions of the horizons with their colours, the analytical table and the photographs. It can be printed or saved as PDF from there.</p>
+  <figure class="w60">
+    <img src="img/fig-2-4-profile-report.png" alt="The first page of the soil profile report of US-DUMMY-01, with identification, a location map and the site description.">
+    <figcaption><span class="n">Figure 2.4.</span> The soil profile report, opened from the public map.</figcaption>
+  </figure>
+
+  <h2 id="c2-5">2.5 What a visitor sees follows the sharing settings</h2>
+  <p>What the map shows of a profile depends on the publication and privacy settings that the institution chooses for each project (section 8.2). Table 2.1 summarises them. Only published projects are named, and sample identifiers are not part of the report.</p>
+  <table>
+    <caption>Table 2.1. What a visitor sees, by setting of the project</caption>
+    <tr><th style="width:40%">Setting</th><th>Data, details and photographs</th><th>Report</th></tr>
+    <tr><td>The project is not published, or the profile is beyond the public limit of the project.</td><td>Nothing.</td><td>None.</td></tr>
+    <tr><td>The project shares locations only.</td><td>Nothing more than the points.</td><td>None; the button is not shown.</td></tr>
+    <tr><td>The coordinates are blurred.</td><td>Shown at the blurred position, with a warning on the map, and without location, map sheet and positional accuracy, which would give the position back.</td><td>Shown with the blurred position, without location, map sheet and positional accuracy.</td></tr>
+  </table>
+
+  <h2 id="c2-6">2.6 Scanned paper maps</h2>
+  <p>Many countries hold their legacy soil maps as scans of the printed sheets. Such a scan, uploaded as a georeferenced picture (section 10.4), is drawn in its own colours (Fig. 2.5). It has no legend on the map, since the legend is the one printed on the sheet, and it is smoothed when zoomed out so that print and linework stay readable.</p>
+  <figure>
+    <img src="img/fig-2-5-scanned-map.jpg" alt="The map viewer of the Zambia demonstration instance showing a scanned soil map of Zambia in its printed colours over a satellite background.">
+    <figcaption><span class="n">Figure 2.5.</span> A scanned soil map of Zambia (1969) drawn in its own colours in the map viewer of the Zambia demonstration instance.</figcaption>
+  </figure>
+</section>
+
+<!-- ======================================================================== 3 -->
+<section class="chapter">
+  <h1 id="c3">3. Admin Panel</h1>
+  <p>The Admin Panel is where the institution manages its system. It opens after signing in, and while a person is signed in the header of every page has an <span class="ui">Admin Panel</span> entry. The panel has nine tabs (Fig. 3.1 and Table 3.1), each described in one of the following chapters.</p>
+  <figure class="w90">
+    <img src="img/fig-3-1-admin-panel.png" alt="The Admin Panel with its nine tabs: My account, Administration, Website, Projects, Sampling design, Soil profiles, Database, Rasters and Raster calculator. The Administration tab is open on the sections Laboratory connections and Administrative divisions.">
+    <figcaption><span class="n">Figure 3.1.</span> The Admin Panel and its nine tabs, open on the Administration tab.</figcaption>
+  </figure>
+  <table>
+    <caption>Table 3.1. The tabs of the Admin Panel</caption>
+    <tr><th style="width:24%">Tab</th><th>What it is for</th><th style="width:12%">Chapter</th></tr>
+    <tr><td>My account</td><td>The user name and the password of the person signed in.</td><td>3</td></tr>
+    <tr><td>Administration</td><td>Laboratory connections, administrative divisions, users, software version, GloSIS federation.</td><td>4</td></tr>
+    <tr><td>Website</td><td>Content and settings of the public website and of the map.</td><td>5</td></tr>
+    <tr><td>Projects</td><td>Projects, with their description and the people to be credited.</td><td>6</td></tr>
+    <tr><td>Sampling design</td><td>Soil sampling designs.</td><td>7</td></tr>
+    <tr><td>Soil profiles</td><td>Import of soil profile data, and their publication and privacy settings.</td><td>8</td></tr>
+    <tr><td>Database</td><td>Browsing and editing the soil profile data, photographs and profile report.</td><td>9</td></tr>
+    <tr><td>Rasters</td><td>Upload, styling and publication of soil maps.</td><td>10</td></tr>
+    <tr><td>Raster calculator</td><td>New maps computed from published maps.</td><td>11</td></tr>
+  </table>
+
+  <h2 id="c3-1">3.1 Accounts and what they can do</h2>
+  <p>There are three kinds of account (Table 3.2). Accounts are created by an administrator (section 4.3); there is no public registration.</p>
+  <table>
+    <caption>Table 3.2. Kinds of account</caption>
+    <tr><th style="width:24%">Account</th><th>What it can do</th></tr>
+    <tr><td>User</td><td>Create and edit projects, import soil profile data, set their publication and privacy settings, upload maps, run the raster calculator, and read the Database tab.</td></tr>
+    <tr><td>Data editor</td><td>In addition, edit the soil profile data and the photographs in the Database tab.</td></tr>
+    <tr><td>Administrator</td><td>In addition, everything in the Administration and Website tabs, sampling designs, the legends of the maps, and deleting a project, an imported dataset or a whole profile.</td></tr>
+  </table>
+  <p>An account is locked for 15 minutes after five consecutive failed attempts to sign in. Failed sign-ins and changes to the data are written to a log kept in the database.</p>
+
+  <h2 id="c3-2">3.2 My account</h2>
+  <p>In the tab <span class="ui">My account</span> the person signed in changes their user name and their password, after giving the current password, and signs out.</p>
+</section>
+
+<!-- ======================================================================== 4 -->
+<section class="chapter">
+  <h1 id="c4">4. Administration tab</h1>
+  <p>The Administration tab is for administrators. It has five sections.</p>
+
+  <h2 id="c4-1">4.1 Laboratory connections (LIMS)</h2>
+  <p>A laboratory information management system (LIMS) can be connected by its name, its address and an access key (Fig. 3.1). Samples that the laboratory has released are then fetched directly, without a file passing from hand to hand. Fetched data go through the same standardisation, validation and ingestion as a CSV file (chapter 8), and the mapping of the soil properties is remembered for each laboratory.</p>
+  <p>The laboratory identifier of each sample is kept with the field identifier, so that a value on the map can be traced back to a physical sample. The connection also carries the quality of the measurements of each analytical procedure: uncertainty, limit of detection and limit of quantification. A result that the laboratory reports as below its limit of detection or of quantification, or above its range, is recorded as such, without a substituted number.</p>
+
+  <h2 id="c4-2">4.2 Administrative divisions</h2>
+  <p>Boundary layers are uploaded one per administrative level, for example the country, its provinces and its districts; levels and names differ per country. The accepted formats are GeoJSON, zipped Shapefile, GeoPackage and KML. A file in another coordinate system is reprojected automatically when it declares that system.</p>
+  <p>Each layer has its own style: colour, width and type of the line, colour and opacity of the fill, labels taken from an attribute of the file, and the zoom levels at which it is visible. A layer can be published or hidden, and its order in the list is set here. The layers appear in the layer panel of the map under <span class="ui">Base layers</span>.</p>
+
+  <h2 id="c4-3">4.3 Users</h2>
+  <p>The administrator creates the accounts with a user name and a password, grants or withdraws administrator rights, marks an account as <span class="ui">Data editor</span>, and deactivates or deletes it. The list shows when each account was created and last used. A few safeguards apply: the default administrator account cannot be modified, and administrators cannot withdraw their own rights.</p>
+
+  <h2 id="c4-4">4.4 Software update</h2>
+  <p>This section shows the installed version (Fig. 4.1). The button <span class="ui">Check for updates</span> compares it with the published releases and answers either that the installation is up to date or that a newer version is available, with its number. The panel only checks and never changes anything: applying an update is a command given on the server (chapter 14).</p>
+  <figure>
+    <img src="img/fig-4-1-software-update.png" alt="The Software update section of the Admin Panel, showing Installed version 26.12 and the answer Up to date (26.12).">
+    <figcaption><span class="n">Figure 4.1.</span> The Software update section, with the installed version and the answer of Check for updates.</figcaption>
+  </figure>
+
+  <h2 id="c4-5">4.5 GloSIS Federation</h2>
+  <p>With the button <span class="ui">Connect</span> the installation asks to be listed on the GloSIS Discovery Hub, where people can find the maps and the soil profile data of all the connected systems. The hub checks the public address of the installation, its administrator approves the request, and the section shows the status. <span class="ui">Disconnect</span> pauses the sharing without losing the listing or the approval. The data stay on the server of the institution (section 12.4).</p>
+</section>
+
+<!-- ======================================================================== 5 -->
+<section class="chapter">
+  <h1 id="c5">5. Website tab</h1>
+  <p>The Website tab is the editor of the public website (chapter 1). It is for administrators. It has one sub-tab for the general settings and one for each page. Each page has its own <span class="ui">Save</span>, <span class="ui">Preview</span> and <span class="ui">Publish</span> or <span class="ui">Unpublish</span> buttons. Saving a page that is already published updates the public page at once, and a page that is not published is simply absent from the menu of the website.</p>
+
+  <h2 id="c5-1">5.1 General settings</h2>
+  <p>The sub-tab <span class="ui">General</span> holds the title of the system, its default language, the logo shown in the header, the order of the pages in the menu and the two colours of the website.</p>
+
+  <h2 id="c5-2">5.2 Pages</h2>
+  <ul>
+    <li><strong>Home</strong>: headline, subtitle, the picture at the top, the text that presents the system and the footer (Fig. 5.1).</li>
+    <li><strong>About</strong>: a free text.</li>
+    <li><strong>People</strong>: the title of the page and one line per person, with photograph, name, position, e-mail address and telephone number. Each person can be published or hidden.</li>
+    <li><strong>Contact</strong>: postal address, e-mail address and telephone number, and a free text.</li>
+    <li><strong>Catalogue</strong> and <strong>Statistics</strong>: whether the page is published.</li>
+    <li><strong>Map</strong>: whether the map is linked in the menu, the background map shown at first, whether the layer panel starts collapsed, and the opening position and zoom, set by moving a small map to the view that visitors should see first.</li>
+  </ul>
+  <p>The texts are written in Markdown, a simple way of marking headings, lists, bold text and links. Uploaded pictures are converted before they are served.</p>
+  <figure class="w80">
+    <img src="img/fig-5-1-website-home.png" alt="The Website tab with the sub-tabs General, Home, About, News, Map, Catalogue, Statistics, People and Contact. The Home sub-tab shows the headline, the subtitle, the picture, the About text and the footer, with the buttons Save, Preview and Unpublish.">
+    <figcaption><span class="n">Figure 5.1.</span> The Website tab, open on the Home page.</figcaption>
+  </figure>
+
+  <h2 id="c5-3">5.3 News posts</h2>
+  <p>The sub-tab <span class="ui">News</span> lists the posts, each with its own <span class="ui">Edit</span>, <span class="ui">Publish</span> or <span class="ui">Unpublish</span>, and <span class="ui">Delete</span> buttons (Fig. 5.2). A post has a title, an author, a date, tags and a text. A toolbar above the text formats it (bold, italic, heading, list, link) and inserts pictures, either across the full width or to the left or the right with the text flowing around them. Tags already in use are suggested while typing.</p>
+  <figure class="w70">
+    <img src="img/fig-5-2-website-news.png" alt="The News sub-tab with two posts and the editor of a post open: title, author, date, tags and the text with a formatting toolbar.">
+    <figcaption><span class="n">Figure 5.2.</span> The News sub-tab, with a post open in the editor.</figcaption>
+  </figure>
+</section>
+
+<!-- ======================================================================== 6 -->
+<section class="chapter">
+  <h1 id="c6">6. Projects tab</h1>
+  <p>A project groups the soil profiles and the maps that belong together, for example a soil survey or a mapping campaign. Every dataset of soil profiles and every map belongs to a project, and the publication settings of the soil profiles are set per project (section 8.2).</p>
+  <p>The Projects tab lists the projects with their number of profiles and of maps, and creates, edits and deletes them. A project has a short identifier, a name, a description and its <strong>authors</strong>: the people and organisations to be credited, each with a position and a role (Fig. 6.1). They appear in the metadata of the data of the project, and only they can be named as authors of its soil profiles (section 9.3).</p>
+  <p>When a project is deleted, its soil profiles and maps are either deleted with it or moved to another project. Deleting a project is for administrators.</p>
+  <figure class="w80">
+    <img src="img/fig-6-1-project.png" alt="The dialogue Edit project of the project Dummy data, with project identifier, name, description and four authors, each with organisation, person, position and role.">
+    <figcaption><span class="n">Figure 6.1.</span> A project being edited, with its description and its authors.</figcaption>
+  </figure>
+</section>
+
+<!-- ======================================================================== 7 -->
+<section class="chapter">
+  <h1 id="c7">7. Sampling design tab</h1>
+  <p>The Sampling design tab generates soil sampling designs with the three-stage method of the SoilFER programme: primary units are selected over the region so as to cover the range of its environmental conditions, secondary units are selected inside them, and sampling points are drawn at random inside those, with ranked replacements for points that cannot be reached. The method follows the SoilFER sampling design published at <a href="https://github.com/un-fao/SoilFER">github.com/un-fao/SoilFER</a>. The tab is for administrators.</p>
+
+  <h2 id="c7-1">7.1 Making a design</h2>
+  <p>A design needs a name, the region of interest, the number and the size of the primary and secondary units, and the number of points in each secondary unit (Fig. 7.1). The region is typed as coordinates or drawn on the map as one or several polygons. An option restricts the design to cropland. A random seed can be given so that the same design can be produced again.</p>
+  <p>The environmental data are read from open sources at the moment the design is made: country boundaries (geoBoundaries), elevation and terrain (Copernicus GLO-30), climate (CHELSA) and land cover (ESA WorldCover). Nothing of them is stored on the server. The design keeps a record of each source with its licence. A log reports the progress of the run and any failure.</p>
+  <figure class="w80">
+    <img src="img/fig-7-1-sampling-design.png" alt="The Sampling design tab with the list of data sources, the parameters of a design (primary units, secondary units, points, region, cropland only), the button Run design and a list of designs.">
+    <figcaption><span class="n">Figure 7.1.</span> The Sampling design tab: data sources, parameters and the list of designs.</figcaption>
+  </figure>
+
+  <h2 id="c7-2">7.2 Using a design</h2>
+  <p>A finished design is listed with its number of points and units. It can be published as a layer of the map viewer, with its own symbols for target points, replacement points and the cells of the primary and secondary units; a click on a point or a cell shows its details. The points and the cells can be exported as GeoJSON and CSV files for use in the field.</p>
+</section>
+
+<!-- ======================================================================== 8 -->
+<section class="chapter">
+  <h1 id="c8">8. Soil profiles tab</h1>
+  <p>The Soil profiles tab brings soil profile data into the database and sets how each project is shared.</p>
+
+  <h2 id="c8-1">8.1 From a file to the database</h2>
+  <p>Soil profile data arrive as a CSV file with one row per layer or horizon, or directly from a connected laboratory (section 4.1). A ready-made spreadsheet template, with the validation rules explained on its second sheet, is provided with the software. The data pass through the following steps (Fig. 8.1):</p>
+  <ol>
+    <li><strong>Upload and preview.</strong> The file is uploaded and its rows are shown.</li>
+    <li><strong>Metadata.</strong> The project, an abstract, the licence and the coordinate system of the coordinates. A licence is compulsory: without it the data cannot be validated.</li>
+    <li><strong>Standardisation.</strong> Each column of the file is matched to its destination. A column of results is matched to a soil property, to the analytical procedure with which it was measured and to its unit, all chosen from the standard lists of GloSIS. Values in another unit are converted to the standard unit of the property.</li>
+    <li><strong>Validation.</strong> The data are checked: coordinates must fall inside the country, the depths of a profile must follow one another without gaps or overlaps, and values must lie within the plausible range of the property. Every problem is flagged row by row. A filter shows only the profiles with an error, in full, because the flagged cell is not always the one that holds the mistake.</li>
+    <li><strong>Ingestion.</strong> The validated data are written to the database. One faulty row does not stop the others, and a dataset that was only partly ingested is marked as such. Ingesting the same samples again updates them.</li>
+  </ol>
+  <p>The identifiers that a sample received in the field and in the laboratory are kept from the file to the database.</p>
+  <figure class="w80">
+    <img src="img/fig-8-1-import.png" alt="The metadata of a dataset (project, abstract, licence, coordinate system) and the standardisation table that matches each column of the file to a destination, a soil property, a procedure and a unit.">
+    <figcaption><span class="n">Figure 8.1.</span> Import of a dataset: its metadata, and the standardisation of the columns of the file.</figcaption>
+  </figure>
+
+  <h2 id="c8-2">8.2 Publication and privacy of each project</h2>
+  <p>The second section of the tab lists the projects with their number of profiles and measurements, and sets how each of them is shared (Fig. 8.2 and Table 8.1). These settings decide what the public map, the Statistics page and the web services show (section 2.5).</p>
+  <figure>
+    <img src="img/fig-8-2-publication.png" alt="The list of projects with their profiles and measurements and the settings Symbology, Public limit, Spatial blur, Share attributes and Published.">
+    <figcaption><span class="n">Figure 8.2.</span> The publication and privacy settings of each project.</figcaption>
+  </figure>
+  <table>
+    <caption>Table 8.1. Publication and privacy settings of a project</caption>
+    <tr><th style="width:26%">Setting</th><th>Effect</th></tr>
+    <tr><td>Published</td><td>Whether the profiles of the project are public at all.</td></tr>
+    <tr><td>Public limit</td><td>The largest number of profiles of the project that are made public.</td></tr>
+    <tr><td>Spatial blur (metres)</td><td>The public position of each profile is moved at random within the given distance. The map warns the visitor that positions are approximate, and the distance is not disclosed.</td></tr>
+    <tr><td>Share attributes</td><td><em>Yes</em> shares the data of the profiles. <em>No</em> shares their locations only: the points are on the map without any data.</td></tr>
+    <tr><td>Symbology and order</td><td>The symbol of the profiles of the project on the map, and the place of the project in the layer panel.</td></tr>
+    <tr><td>Prune</td><td>Removes the ingested profiles of the project from the database. The project and its uploaded files are kept.</td></tr>
+  </table>
+</section>
+
+<!-- ======================================================================== 9 -->
+<section class="chapter">
+  <h1 id="c9">9. Database tab</h1>
+  <p>The Database tab shows the soil profile data as they are stored in the database: the site, the horizons, the analytical results and the field description. Every signed-in user can read it. Administrators and data editors can also change the data, key in new profiles and horizons by hand, and attach photographs.</p>
+
+  <h2 id="c9-1">9.1 List and Form views</h2>
+  <p>The tab has two views, chosen with the buttons <span class="ui">List</span> and <span class="ui">Form</span>:</p>
+  <ul>
+    <li><strong>List</strong> shows one row per profile (Fig. 9.1). It only shows the data. The button <span class="ui">Columns</span> chooses which columns are displayed.</li>
+    <li><strong>Form</strong> shows one profile at a time in five sections: General, Photographs, Site description, Soil surface and Horizons.</li>
+  </ul>
+  <p>Projects are chosen with one button each, showing the name of the project and its number of profiles, next to the button <span class="ui">All projects</span>. A search box finds a profile by its code.</p>
+  <figure>
+    <img src="img/fig-9-1-database-list.png" alt="The Database tab in List view with the project buttons All projects, Dummy data and US-KANSAS, and a table of ten profiles.">
+    <figcaption><span class="n">Figure 9.1.</span> The List view of the Database tab, with one button per project.</figcaption>
+  </figure>
+
+  <h2 id="c9-2">9.2 Editing one section at a time</h2>
+  <p>Editing is done in the Form view. Each section has its own <span class="ui">Edit</span> button. While a section is being edited it is framed, its Edit button gives way to <span class="ui">Cancel</span> and <span class="ui">Save</span>, and the other sections cannot be opened until the section is saved or cancelled (Fig. 9.2).</p>
+  <p>Nothing is written to the database before Save. This includes the photographs: new pictures, captions and removals wait with the rest. Adding or deleting a whole horizon is the one exception. It is done at once, after a confirmation in the case of a deletion. Deleting a whole profile is for administrators. Every change is written to the log of the system.</p>
+  <figure class="w70">
+    <img src="img/fig-9-2-editing-a-section.png" alt="The General section of profile US-DUMMY-01 in editing mode, framed, with the buttons Delete profile, Cancel and Save.">
+    <figcaption><span class="n">Figure 9.2.</span> The General section of a profile while it is being edited. The section is framed and its Edit button has given way to Cancel and Save.</figcaption>
+  </figure>
+
+  <h2 id="c9-3">9.3 General: identification, location, classification and authors</h2>
+  <p>The General section identifies the profile (Fig. 9.3): its code, type, sampling date, coordinates with a small map, altitude and positional accuracy. It also holds:</p>
+  <ul>
+    <li><strong>Location, map sheet and remarks</strong>: where the profile is, in words; the topographic map sheet; and free remarks about the site, typed as on the field sheet.</li>
+    <li><strong>Soil classification</strong>: one line per classification system, with the system, its version and the name of the soil. A profile can have several lines, for example one for the World Reference Base, one for a national system and one for a local name.</li>
+    <li><strong>Authors</strong>: the people who described and sampled the profile, ticked among the authors of its project (chapter 6). They appear with their organisation. A person cannot be taken off a project while they are still the author of one of its profiles.</li>
+  </ul>
+  <figure class="w90">
+    <img src="img/fig-9-3-general-section.png" alt="The General section of profile US-DUMMY-01 with location, map sheet, authors, remarks and two soil classifications, beside a small location map.">
+    <figcaption><span class="n">Figure 9.3.</span> The General section of a profile, with location, map sheet, authors, remarks and soil classification.</figcaption>
+  </figure>
+
+  <h2 id="c9-4">9.4 Photographs</h2>
+  <p>A profile can carry photographs with captions. A picture is converted when it is uploaded: it is turned upright and the location stored inside the file by the camera is removed. The photographs are kept in the database, so that a backup of the database includes them. On the public map they follow the sharing settings of the project (section 2.5).</p>
+
+  <h2 id="c9-5">9.5 Site description and soil surface</h2>
+  <p>The site and the soil surface are described with the code lists of the FAO <em>Guidelines for Soil Description</em> (fourth edition, 2006): land use and vegetation, landform and slope, geology and parent material, erosion, rock outcrops, weather, and the characteristics of the soil surface.</p>
+  <p>Many soil surveys were described with the third edition of the Guidelines (1990), or with a national manual that follows it. That edition asks for several site properties that the 2006 edition no longer includes. Fourteen lists of the 1990 edition are therefore available as well (Table 9.1 and Fig. 9.4). They are stored apart from the lists of the 2006 edition, so that it remains clear which edition a value comes from.</p>
+  <table>
+    <caption>Table 9.1. Site properties of the 1990 edition available in the site description</caption>
+    <tr><th style="width:36%">Group of the form</th><th>Lists (number of classes)</th></tr>
+    <tr><td>Landform and slope</td><td>Topography (8, from <em>Flat</em> to <em>Mountainous</em>); land element (18, such as <em>Floodplain</em>, <em>Levee</em>, <em>Dune</em>); micro-topography (15, gilgai, hummocks, termite mounds and others).</td></tr>
+    <tr><td>Land use and vegetation</td><td>Grass cover (5).</td></tr>
+    <tr><td>Geology and parent material</td><td>Effective soil depth (5).</td></tr>
+    <tr><td>Drainage, flooding and groundwater</td><td>Drainage class; internal drainage (saturation); external drainage; flood frequency; flood duration; flood depth; groundwater depth; phreatic water depth; groundwater quality.</td></tr>
+  </table>
+  <figure class="w80">
+    <img src="img/fig-9-4-site-description.png" alt="The Site description section of a profile with the groups Land use and vegetation, Landform and slope, Geology and parent material, Erosion, Rock outcrops, Drainage flooding and groundwater, and Weather.">
+    <figcaption><span class="n">Figure 9.4.</span> The Site description of a profile. The group Drainage, flooding and groundwater and the fields Grass cover, Land element, Micro-topography, Topography and Effective soil depth come from the 1990 edition.</figcaption>
+  </figure>
+
+  <h2 id="c9-6">9.6 Horizons: sketch, analytical results and description</h2>
+  <p>The Horizons section shows a sketch of the profile drawn to scale beside a table of its horizons, with every analytical result as a column (Fig. 9.5). Pointing at a row highlights the horizon in the sketch, and the other way round. The description of the selected horizon is listed below, in the groups of the Guidelines: horizon boundary, structure, consistence, mottles, coatings, cementation and compaction, pores and voids, roots and biological activity, rock fragments, mineral concentrations, carbonates, gypsum and salts, and texture (Fig. 9.6). Each horizon and each sample can also carry remarks.</p>
+  <p><strong>Soil colour.</strong> A horizon carries the colour of its soil matrix in Munsell notation, as the Guidelines ask: one colour in the moist condition and one in the dry condition. The notation is typed as on the colour chart, for example <em>10YR 5/3</em>; a neutral colour is written <em>N 4/</em>. A notation that is not a Munsell colour is refused with a message. The sketch draws each horizon in its own colour, and a small square beside the notation shows the same colour. A screen can only approximate the colour chart, so the notation remains the record.</p>
+  <figure class="w90">
+    <img src="img/fig-9-5-horizon-colour.png" alt="The Horizons section: a sketch of the profile with five horizons drawn in brown shades, the table of horizons and the description of horizon Ap starting with Colour (moist) 10YR 2/1 and Colour (dry) 10YR 4/1.">
+    <figcaption><span class="n">Figure 9.5.</span> The Horizons section. The sketch draws each horizon in its Munsell colour, and the description of the selected horizon starts with its colour, moist and dry.</figcaption>
+  </figure>
+  <p><strong>Field texture class.</strong> The texture class that a surveyor estimates by feel is recorded in the field <span class="ui">Texture Field Class</span>, with the eighteen classes of Table 25 of the Guidelines, from sand (S) to heavy clay (HC). This is the class as judged in the field. Percentages of sand, silt and clay remain analytical values.</p>
+  <p><strong>Structure type, root size and soil-water status</strong> are recorded with the lists of Tables 49, 79 and 57 of the Guidelines.</p>
+  <figure class="w90">
+    <img src="img/fig-9-6-horizon-description.png" alt="The lower part of the description of a horizon with the groups Roots and biological activity, Rock fragments, Mineral concentrations, Carbonates gypsum and salts, Texture and bulk density, and Other, followed by the remarks of the horizon.">
+    <figcaption><span class="n">Figure 9.6.</span> The lower part of the description of a horizon, with Roots size, Texture Field Class, Soil-water status and the remarks of the horizon.</figcaption>
+  </figure>
+
+  <h2 id="c9-7">9.7 The lists follow the Guidelines</h2>
+  <p>The lists follow the Guidelines strictly: codes, names and order are the ones printed in the tables of each edition. Where a table prints no codes, as Table 57 for the soil-water status, the name is used. A value that is not printed in a table is not added. A site without vegetation or without crops, for instance, is left without a value, because the tables of the Guidelines have no such class.</p>
+  <p>There are two exceptions, both in the lists of the 1990 edition. Low gilgai has the code GL, because the book prints the code GI for both low and unspecified gilgai. The drainage classes include the two intermediate classes that the text of the book names, WM and IP.</p>
+
+  <h2 id="c9-8">9.8 Soil profile report</h2>
+  <p>The button <span class="ui">Report</span> of the Form view opens the soil profile report of the profile shown, laid out for A4 paper: identification, location map, site description, sketch of the horizons with depth plots, the descriptions of the horizons with their colours, the analytical table with its methods, and the photographs. <span class="ui">Print / Save as PDF</span> produces the PDF through the print dialogue of the browser. The same report is offered on the public map (Fig. 2.4).</p>
+</section>
+
+<!-- ======================================================================= 10 -->
+<section class="chapter">
+  <h1 id="c10">10. Rasters tab</h1>
+  <p>The Rasters tab publishes soil maps. A map is uploaded as a GeoTIFF file and becomes, in one step, a layer of the map viewer, a record of the catalogue and a web service.</p>
+
+  <h2 id="c10-1">10.1 Uploading a map</h2>
+  <p>The upload form asks for what the map shows and where it comes from (Fig. 10.1): the file, the country and the project, the soil property that is mapped and its unit, the date on which the map was produced, the period of the data used to make it, the depth interval, the statistic that the map represents (for example the mean or the standard deviation of a prediction) and the licence. The identifier of the map is built from these answers. Files of up to 1 GB are accepted.</p>
+  <p>On upload the system:</p>
+  <ul>
+    <li>stores the file as a Cloud Optimised GeoTIFF, a form of the same file that can be read piece by piece over the network. The reduced copies inside it are made by picking existing values, never by averaging, so that maps of classes keep their classes;</li>
+    <li>converts the values to the standard unit of the soil property, when the file uses another unit;</li>
+    <li>writes a metadata record after the ISO 19115 and 19139 standards and adds it to the catalogue;</li>
+    <li>prepares the map layer and its legend. For a map of classes the legend starts from the values that are actually present in the file.</li>
+  </ul>
+  <figure class="w70">
+    <img src="img/fig-10-1-raster-upload.png" alt="The form Upload GeoTIFF with the fields file, country, project, mapped soil property, unit, created on, period start, period end, depth, stats, licence and publish to catalogue.">
+    <figcaption><span class="n">Figure 10.1.</span> The form to upload a soil map.</figcaption>
+  </figure>
+
+  <h2 id="c10-2">10.2 The list of maps</h2>
+  <p>The uploaded maps are listed with their identifier, group, name, legend and opacity (Fig. 10.2). Filters by year and by keyword narrow the list. For each map the list sets its order and its group in the layer panel, its name, its default opacity, whether it is published in the map viewer and which map is shown when the viewer opens. The button <span class="ui">Check WMS</span> tests that the web service of each map answers.</p>
+  <figure class="w90">
+    <img src="img/fig-10-2-raster-list.png" alt="The list of uploaded maps with the columns order, raster identifier, original file, group, raster name, legend, opacity, published and default, and filters by year and keyword above.">
+    <figcaption><span class="n">Figure 10.2.</span> The list of maps of the Rasters tab.</figcaption>
+  </figure>
+
+  <h2 id="c10-3">10.3 Legend editor</h2>
+  <p>A click on the legend of a map opens the legend editor (Fig. 10.3). A map of quantities is styled with a colour ramp, defined by its two end colours and a number of intervals, or with class breaks chosen by hand. A map of classes has a colour and a label for each class. A legend applies to every map of the same soil property on the installation: the map viewer, its legend and the pictures of the catalogue follow it. Editing legends is for administrators.</p>
+  <figure class="w80">
+    <img src="img/fig-10-3-legend-editor.png" alt="The dialogue Legend colours with the tabs Colour ramp and Custom class breaks, a start colour, an end colour, the number of intervals and a preview of the ramp.">
+    <figcaption><span class="n">Figure 10.3.</span> The legend editor.</figcaption>
+  </figure>
+
+  <h2 id="c10-4">10.4 Scanned paper maps</h2>
+  <p>A GeoTIFF file with three or four colour bands of 8 bits, typically the scan of a printed map, is recognised as a picture and not as a map of values:</p>
+  <ul>
+    <li>it is drawn in true colour (Fig. 2.5), and smoothed when zoomed out;</li>
+    <li>it has no legend and a click returns no value: the legend is the one printed on the sheet. In the list of maps its legend cell reads <em>RGB</em>, and it is not offered as an input of the raster calculator;</li>
+    <li>the rules about missing values and about the range of values of the property do not apply to it.</li>
+  </ul>
+  <p>A scan is uploaded as any other map, under the soil property that it depicts, for instance a soil classification.</p>
+</section>
+
+<!-- ======================================================================= 11 -->
+<section class="chapter">
+  <h1 id="c11">11. Raster calculator tab</h1>
+  <p>The raster calculator computes a new map from maps that are already on the installation. It serves simple decision support, for example a map that scores how many soil conditions are favourable at each place.</p>
+  <p>The work is described in a <strong>recipe</strong> (Fig. 11.1). A recipe names the project and the soil property of the map to be produced, and lists the input maps. Each input map is split in two by a threshold: places at or above the threshold receive one score, places below it another. The scores are 1 and 0 unless others are typed. The scores of all the input maps are then added up, place by place. The input maps must share the same grid.</p>
+  <p><span class="ui">Run</span> computes the map. The result is stored and published like an uploaded map, with its metadata record and its layer (chapter 10). A recipe can be changed and run again, and deleting a recipe also removes the map it produced.</p>
+  <figure class="w80">
+    <img src="img/fig-11-1-raster-calculator.png" alt="The Raster calculator tab with the list of recipes and the editor of a new recipe: project, mapped property, the table of input layers with threshold and scores, and the buttons Add layer and Run.">
+    <figcaption><span class="n">Figure 11.1.</span> The Raster calculator tab, with the editor of a new recipe.</figcaption>
+  </figure>
+</section>
+
+<!-- ======================================================================= 12 -->
+<section class="chapter">
+  <h1 id="c12">12. Sharing data: controls, web services and the GloSIS federation</h1>
+  <p>OpenNSIS is built to share soil data in a way that the institution controls and that other systems can read without special software.</p>
+
+  <h2 id="c12-1">12.1 Licences and sharing controls</h2>
+  <p>Every dataset of soil profiles and every map carries a licence, chosen from a list that spells out the Creative Commons licences and links to their texts. The licence is shown with the data in the catalogue and travels with the metadata to the systems that read it.</p>
+  <p>The institution decides what is public. Each project of soil profiles can be published or not, limited to a number of profiles, shared with blurred positions or shared as locations only (section 8.2). Each map and each boundary layer can be published or hidden. The public website, the map viewer, the Statistics page and the web services all follow these settings.</p>
+
+  <h2 id="c12-2">12.2 Standards behind the data</h2>
+  <ul>
+    <li>The database follows the data model of ISO 28258, the international standard for the exchange of soil data. It derives from the open-source implementation of that standard by ISRIC, World Soil Information.</li>
+    <li>Soil properties, analytical procedures and units come from the code lists of GloSIS, so that a measurement from one survey means the same as a measurement from another.</li>
+    <li>The field description uses the code lists of the FAO <em>Guidelines for Soil Description</em>, editions of 2006 and 1990 (chapter 9).</li>
+    <li>The metadata follow ISO 19115 and ISO 19139.</li>
+  </ul>
+
+  <h2 id="c12-3">12.3 Web services and catalogue</h2>
+  <p>What is published can be used directly in other software, such as a desktop GIS, through the standards of the Open Geospatial Consortium (OGC):</p>
+  <table>
+    <caption>Table 12.1. Services of an installation</caption>
+    <tr><th style="width:30%">Service</th><th>What it offers</th></tr>
+    <tr><td>WMS</td><td>The soil maps and the soil profile points as map pictures.</td></tr>
+    <tr><td>WCS</td><td>The soil maps as data.</td></tr>
+    <tr><td>OGC API Records and CSW</td><td>The metadata catalogue, which other catalogues can search and harvest.</td></tr>
+    <tr><td>File download</td><td>The GeoTIFF file of each published map and the data of each published project, from the map viewer and the catalogue.</td></tr>
+    <tr><td>REST interface (API)</td><td>Soil profiles, observations and layers for other programs, with an access key.</td></tr>
+  </table>
+
+  <h2 id="c12-4">12.4 GloSIS federation</h2>
+  <p>The Global Soil Information System (GloSIS) is a federation: each country or institution keeps its data on its own system, and the GloSIS Discovery Hub lets people search across all of them. An installation of OpenNSIS joins with the button <span class="ui">Connect</span> of the Administration tab (section 4.5). Once the request is approved, the hub reads the catalogue of the installation and can query its published soil profile data through a read-only interface made for the federation. Joining is a choice of the institution, and it can be paused at any time.</p>
+</section>
+
+<!-- ======================================================================= 13 -->
+<section class="chapter">
+  <h1 id="c13">13. Languages and appearance</h1>
+
+  <h2 id="c13-1">13.1 Seven languages</h2>
+  <p>The interface is available in Arabic, Chinese, English, French, Portuguese, Russian and Spanish: the public website, the map viewer and the Admin Panel. Each installation has a default language, set in the Website tab, and every visitor can choose another one from the language menu in the header.</p>
+  <p>With Arabic the pages are mirrored, from right to left (Fig. 13.1). Codes, addresses, numbers and the map itself keep their own direction.</p>
+  <p>The content that an installation writes itself, such as the pages of the website, the news, the titles of the layers and the data, is shown as it was entered and is not translated.</p>
+  <figure>
+    <img src="img/fig-13-1-arabic.jpg" alt="The map viewer in Arabic: the menu and the layer list are on the right-hand side and read from right to left.">
+    <figcaption><span class="n">Figure 13.1.</span> The map viewer in Arabic, laid out from right to left.</figcaption>
+  </figure>
+
+  <h2 id="c13-2">13.2 Light and dark theme</h2>
+  <p>A button in the header switches the whole application between a light and a dark theme (Fig. 13.2). The choice of each visitor is remembered by their browser. An installation also has its own logo and its own two colours (section 5.1).</p>
+  <figure>
+    <img src="img/fig-13-2-dark-theme.jpg" alt="The map viewer in the dark theme, with a dark header and a dark layer panel.">
+    <figcaption><span class="n">Figure 13.2.</span> The map viewer in the dark theme.</figcaption>
+  </figure>
+</section>
+
+<!-- ======================================================================= 14 -->
+<section class="chapter">
+  <h1 id="c14">14. Versions, installation and updates</h1>
+
+  <h2 id="c14-1">14.1 How a release is numbered</h2>
+  <p>From version 26.12 onwards OpenNSIS is published as numbered releases. A release is a state of the software that has run on the demonstration instances before it is published. It is named after the year and the month in which it is made. A correction to a release adds a third number, which says which release the correction belongs to, not when it was made.</p>
+  <table>
+    <caption>Table 14.1. Version numbers of OpenNSIS</caption>
+    <tr><th style="width:22%">Version</th><th>Meaning</th></tr>
+    <tr><td>26.12</td><td>The release of December 2026.</td></tr>
+    <tr><td>26.12.1</td><td>Release 26.12 with a correction and nothing new, whenever the correction is made.</td></tr>
+    <tr><td>27.02</td><td>As an example, a release made in February 2027.</td></tr>
+  </table>
+  <p>There is no fixed calendar of releases. The Admin Panel shows the installed version (section 4.4).</p>
+
+  <h2 id="c14-2">14.2 Installing OpenNSIS</h2>
+  <p>OpenNSIS runs on a Linux server, as a set of containers managed with Docker Compose: the database (PostgreSQL with PostGIS), the map server (MapServer), the catalogue (pyCSW), the application and its interfaces, and a web server in front of them. The installation guide in the source repository describes the first installation, including automatic certificates for a secure address (HTTPS). A new installation starts from the latest release.</p>
+  <table>
+    <caption>Table 14.2. Server for one national installation</caption>
+    <tr><th style="width:22%"></th><th>Minimum</th><th>Recommended</th></tr>
+    <tr><td>Processor</td><td>2 virtual processors</td><td>4 virtual processors</td></tr>
+    <tr><td>Memory</td><td>4 GB</td><td>8 GB</td></tr>
+    <tr><td>Disk</td><td>40 GB</td><td>100 GB or more; it grows with the maps</td></tr>
+  </table>
+
+  <h2 id="c14-3">14.3 Updating a server</h2>
+  <p>The administrator of the server gives the update command in the folder of the installation:</p>
+  <pre><code>./update.sh</code></pre>
+  <p>The command shows what it is about to do and asks for a confirmation. It does not touch the data: the database, the catalogue, the maps and the uploaded files are kept. In addition:</p>
+  <ul>
+    <li><strong>The server moves to the latest release</strong>, and not to whatever is in development on that day. It only ever moves forward, from one release to a newer one.</li>
+    <li><strong>A copy of the database is saved first.</strong> When an update has changes to apply to the database, it first saves a copy of it in the folder <code>backups</code> of the installation. The three most recent copies are kept. If the copy cannot be made, the update stops before anything is changed. This copy is a safety net for the update. It does not replace the routine backup that is kept away from the server.</li>
+  </ul>
+
+  <h2 id="c14-4">14.4 Release channels</h2>
+  <p>What a server follows is its channel, set by the line <code>RELEASE_CHANNEL</code> of its configuration file (<code>.env</code>). Nothing needs to be set on a national server: without that line it follows the releases.</p>
+  <table>
+    <caption>Table 14.3. Release channels</caption>
+    <tr><th style="width:22%">Channel</th><th>Follows</th><th>Meant for</th></tr>
+    <tr><td><code>stable</code> (default)</td><td>The latest release.</td><td>National servers.</td></tr>
+    <tr><td><code>main</code></td><td>The development branch, change by change.</td><td>Demonstration and test servers.</td></tr>
+  </table>
+  <p>A server on the development branch is usually between two releases. Its version is shown as the last release, the number of changes made since then and a short code, for example <code>26.12+14 (abc1234)</code>.</p>
+
+  <h2 id="c14-5">14.5 Servers installed before version 26.12</h2>
+  <p>An update always runs the update command as it was before the update. On a server installed before version 26.12 the first <code>./update.sh</code> therefore still behaves in the former way, and the Admin Panel may show a short code in place of a version number. From the second <code>./update.sh</code> onwards the server follows the releases and the panel shows the version number.</p>
+
+  <h2 id="c14-6">14.6 Further information</h2>
+  <ul>
+    <li>Source code, installation guide and the record of all changes (<code>NEWS.md</code>): <a href="https://github.com/un-fao/OpenNSIS">github.com/un-fao/OpenNSIS</a></li>
+    <li>Documentation and presentations: <a href="https://un-fao.github.io/OpenNSIS/">un-fao.github.io/OpenNSIS</a></li>
+    <li>Licences: the code is published under the Apache License 2.0. The code lists of soil properties and analytical methods derive from the GloSIS ontology and remain under the licence CC BY-NC-SA 3.0 IGO. The documentation is under CC BY 4.0.</li>
+  </ul>
+
+  <h2 id="c14-7">14.7 About the figures</h2>
+  <p class="small">The figures are screenshots of demonstration instances of OpenNSIS; their website texts, people and contact details are examples. The soil profiles shown belong to a project of invented data and are not observations; its two photographs are example photographs of the Natural Resources Conservation Service of the United States Department of Agriculture (public domain). Map backgrounds: Esri World Imagery and OpenStreetMap (© OpenStreetMap contributors).</p>
+</section>
+
+</main>
+</div>
+
+<script>
+/* Table of contents, built from the chapter and section headings.
+   The PDF build passes the page numbers as ?pages=c1:5,c1-1:5,... */
+(function () {
+  var toc = document.getElementById('toc');
+  var pages = {};
+  (new URLSearchParams(location.search).get('pages') || '').split(',').forEach(function (p) {
+    var kv = p.split(':'); if (kv.length === 2) pages[kv[0]] = kv[1];
+  });
+  document.querySelectorAll('main h1[id], main h2[id]').forEach(function (h) {
+    var li = document.createElement('li');
+    li.className = h.tagName === 'H1' ? 'l1' : 'l2';
+    var a = document.createElement('a'); a.href = '#' + h.id; a.textContent = h.textContent;
+    var dots = document.createElement('span'); dots.className = 'dots';
+    var pg = document.createElement('span'); pg.className = 'pg'; pg.textContent = pages[h.id] || '';
+    li.append(a, dots, pg);
+    toc.appendChild(li);
+  });
+})();
+</script>
+</body>
+</html>
