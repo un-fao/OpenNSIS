@@ -19,4 +19,5 @@ pyshp>=2.3,<3.0
 # at publish time; images re-encoded before they are served.
 markdown-it-py>=3.0,<4.0
 nh3>=0.2,<1.0
-pillow>=10.3,<12.0
+# CVE-2026-128066 and CVE-2026-128067 (TIFF/EXIF parsing, TIFF saving) fixed in 13.0.0.
+pillow>=13.0,<14.0

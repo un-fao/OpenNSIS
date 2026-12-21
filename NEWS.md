@@ -7,6 +7,17 @@ the change landed on `main`.
 
 ## December 2026
 
+### 2026-12-21 — New installations build again, image library updated
+Two corrections with nothing new to see in the application:
+- a **new installation** stopped at the build of the web application
+  ("Undefined dialect json specified"), because a library the build tool
+  depends on changed on 14 December. The build now uses the last version
+  that works. Servers already running were not affected;
+- the library that re-encodes uploaded photographs and website images
+  (Pillow) moves to version 13, which corrects two faults in the reading and
+  writing of TIFF files. An unused library was removed from the web
+  application.
+
 ### 2026-12-21 — Version numbers and releases
 OpenNSIS now has version numbers. A release is named after the year and
 month it was made, **26.12** for December 2026, and a fix to a release adds a

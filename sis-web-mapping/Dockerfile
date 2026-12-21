@@ -7,6 +7,8 @@ WORKDIR /app
 
 COPY package*.json ./
 # No package-lock.json checked in, so use `install` rather than `ci`.
+# package.json holds @lezer/lr at 1.4.13 ("overrides"): 1.4.14 breaks Parcel's
+# reading of package.json ("Undefined dialect json specified").
 RUN npm install --no-audit --no-fund
 
 COPY src ./src
