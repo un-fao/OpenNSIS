@@ -32,7 +32,9 @@ RUN npx parcel build src/index.html src/site.html src/dashboard.html src/catalog
 # =============================================================================
 # Runtime stage — unprivileged nginx (uid 101) serves the static dist/
 # =============================================================================
-FROM nginxinc/nginx-unprivileged:1.27-alpine
+# stable-alpine follows the stable branch of nginx (1.27 was a mainline branch
+# that stopped receiving fixes in 2025).
+FROM nginxinc/nginx-unprivileged:stable-alpine
 
 # Replace the default server block with our SPA-friendly config.
 COPY nginx-static.conf /etc/nginx/conf.d/default.conf

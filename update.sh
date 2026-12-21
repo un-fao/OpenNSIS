@@ -8,7 +8,7 @@ set -euo pipefail
 # RELEASE_CHANNEL below), saves a copy of the database if it is about to
 # change, applies any pending DB migrations, then rebuilds and recreates ONLY
 # the application containers and refreshes nginx (recreated or restarted only
-# if its definition or configuration changed).
+# if its definition, its configuration or the published nginx image changed).
 #
 #   fetch release → database backup → apply migrations/*.sql → up --build
 #   sis-api sis-api-glosis sis-web-mapping → refresh nginx → health check
@@ -317,16 +317,28 @@ for pair in "sis-site/volume:/srv/site-media"; do
   fi
 done
 
-# ---- nginx: apply a changed definition or configuration --------------------
+# ---- nginx: apply a changed definition, configuration or image --------------
 # nginx is not rebuilt, but the pull may have changed its service definition
-# (e.g. a new volume) or sis-nginx/nginx.conf. `up -d` recreates the container
-# only when the definition changed. The configuration needs more care: it is
-# a single-file bind mount and git REPLACES a changed file, so the running
-# container keeps seeing the old one and `nginx -s reload` would silently
-# re-read that. Only a restart re-attaches the mount. The new file is
-# validated inside the running container first, so a broken configuration
-# never takes the site down. `--no-deps` keeps the data containers untouched.
+# (e.g. a new volume) or sis-nginx/nginx.conf, and the nginx project may have
+# published a corrected image since this server last fetched one. Compose
+# downloads an image once and then keeps using it, so the current one is
+# fetched here: without that a server stays on the nginx it was installed
+# with and misses its security fixes. A server that cannot reach the registry
+# keeps the image it has and the update goes on. `up -d` recreates the
+# container only when the definition or the image changed. The configuration
+# needs more care: it is a single-file bind mount and git REPLACES a changed
+# file, so the running container keeps seeing the old one and
+# `nginx -s reload` would silently re-read that. Only a restart re-attaches
+# the mount. The new file is validated inside the running container first,
+# and again with the image about to be used, so a broken configuration never
+# takes the site down. `--no-deps` keeps the data containers untouched.
 nginx_conf_sum(){ $DC exec -T sis-nginx md5sum /etc/nginx/nginx.conf 2>/dev/null | cut -d' ' -f1 || true; }
+nginx_version(){ $DC exec -T sis-nginx nginx -v 2>&1 </dev/null | sed -n 's|.*nginx/||p' | tr -d '\r' || true; }
+fetch_image(){   # $1 = service whose published image is fetched again
+  $DC pull -q "$1" </dev/null >/dev/null 2>&1 \
+    || echo "  note: the current image of $1 could not be fetched; it keeps the one it has"
+}
+fetch_image sis-nginx
 want=$(md5sum < sis-nginx/nginx.conf | cut -d' ' -f1)
 nginx_ok=1
 if $DC exec -T sis-nginx true >/dev/null 2>&1 && [ "$want" != "$(nginx_conf_sum)" ]; then
@@ -338,8 +350,19 @@ if [ "$nginx_ok" = 1 ]; then
   # `up` replaces the running container, so first make sure the definition
   # just pulled can start on this host at all (it sets a kernel option that
   # kernels older than 4.15 refuse, and the container would not come up).
-  if $DC run --rm --no-deps --entrypoint /bin/true sis-nginx >/dev/null 2>&1; then
+  if ! $DC run --rm --no-deps --entrypoint /bin/true sis-nginx </dev/null >/dev/null 2>&1; then
+    nginx_can_start=0
+  elif ! $DC run --rm --no-deps --entrypoint nginx sis-nginx -t </dev/null >/dev/null 2>&1; then
+    nginx_can_start=2
+  else
+    nginx_can_start=1
+  fi
+  if [ "$nginx_can_start" = 1 ]; then
     $DC up -d --no-deps sis-nginx
+  elif [ "$nginx_can_start" = 2 ]; then
+    echo "  WARNING: the nginx image now in use by this installation does not accept"
+    echo "           sis-nginx/nginx.conf ('nginx -t' fails with it). The running nginx"
+    echo "           container was kept as it is; please report this."
   else
     echo "  WARNING: this host cannot start the updated sis-nginx definition (most likely a"
     echo "           kernel older than 4.15). The running nginx container was kept as it is;"
@@ -347,13 +370,23 @@ if [ "$nginx_ok" = 1 ]; then
   fi
   if [ "$want" != "$(nginx_conf_sum)" ]; then
     $DC restart sis-nginx >/dev/null 2>&1 || true
-    echo "  nginx restarted (configuration changed)"
+    echo "  nginx restarted (configuration changed), version $(nginx_version)"
+  elif [ "$nginx_can_start" = 1 ]; then
+    echo "  nginx up to date, version $(nginx_version)"
   else
-    echo "  nginx up to date"
+    echo "  nginx left as it was, version $(nginx_version)"
   fi
 else
   echo "  WARNING: the new sis-nginx/nginx.conf does not pass 'nginx -t'; nginx was left"
   echo "           running on its previous configuration. Fix the file and re-run."
+fi
+
+# ---- Caddy (automatic HTTPS), where it is in use ----------------------------
+# Same reasoning as for nginx. Only a server that runs the optional sis-caddy
+# front is concerned; its certificates live in a volume and are kept.
+if [ -n "$($DC ps -q sis-caddy 2>/dev/null </dev/null || true)" ]; then
+  fetch_image sis-caddy
+  $DC up -d --no-deps sis-caddy
 fi
 
 # ---- 4. health -------------------------------------------------------------

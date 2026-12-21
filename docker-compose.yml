@@ -86,7 +86,10 @@ services:
 
   # sis-nginx (Nginx reverse proxy)
   sis-nginx:
-    image: nginx:alpine
+    # The stable branch of nginx: it receives the security fixes without the
+    # other changes of the mainline branch. Compose downloads an image once
+    # and then keeps it, so update.sh fetches the current one at every update.
+    image: nginx:stable-alpine
     container_name: sis-nginx
     # Keep TCP's sending window across idle gaps on keep-alive connections.
     # By default Linux collapses it after a fraction of a second of silence,

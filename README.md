@@ -292,10 +292,13 @@ applies any pending DB migrations
 (`sis-database/migrations/*.sql`, tracked in `api.schema_migration`), rebuilds
 **only the application containers**
 (`sis-api`, `sis-api-glosis`, `sis-web-mapping`) and refreshes nginx: the
-container is recreated if its service definition changed (after checking the
-new definition can start on this host) and restarted if
+current image of nginx's stable branch is fetched, so that the server gets
+the security fixes of nginx with each update; the container is recreated if
+that image or its service definition changed (after checking the new
+definition can start on this host) and restarted if
 `sis-nginx/nginx.conf` changed (after validating the new file), otherwise left
-alone. It never runs `down`, never passes `-v`, and never reloads the seed
+alone. A server with the automatic-HTTPS front gets the current Caddy image
+in the same way. It never runs `down`, never passes `-v`, and never reloads the seed
 dump — so the Postgres / pyCSW / raster volumes (everything you uploaded) are
 preserved.
 

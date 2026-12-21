@@ -7,6 +7,20 @@ the change landed on `main`.
 
 ## December 2026
 
+### 2026-12-21 — nginx kept up to date by the update
+An installation runs nginx twice: at the front, where every request arrives,
+and inside the container that serves the web application. Neither was renewed
+by `./update.sh`. The one at the front stayed on the version the server was
+installed with, and the other was tied to a branch of nginx that stopped
+receiving corrections in 2025.
+
+Both now follow the **stable branch** of nginx, and `./update.sh` fetches its
+current image at every update, so the corrections nginx publishes reach a
+server with its next update. A server that uses the automatic HTTPS front
+gets the current Caddy in the same way. Before the running nginx is replaced,
+the new one is checked against the configuration of the installation; if the
+check fails, the running one stays.
+
 ### 2026-12-21 — New installations build again, image library updated
 Two corrections with nothing new to see in the application:
 - a **new installation** stopped at the build of the web application
