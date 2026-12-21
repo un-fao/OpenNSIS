@@ -25,7 +25,12 @@ set -euo pipefail
 #   REPO_URL   git URL to clone (default: the repo this script sits in, else
 #              the public GitHub repo). For a PRIVATE repo embed a token:
 #              REPO_URL='https://<PAT>@github.com/un-fao/OpenNSIS.git'
-#   BRANCH     branch to check out             (default: main)
+#   RELEASE_CHANNEL  stable (default): install the latest release, and
+#              ./update.sh later moves from release to release.
+#              main: install the development branch and follow it commit by
+#              commit (demonstration and test servers).
+#   BRANCH     branch to check out on the main channel (default: main).
+#              Giving BRANCH alone selects the main channel.
 #   DEST       install dir                     (default: /opt/sis, or the
 #              checkout this script is run from)
 #   LANGUAGE   default UI language, e.g. pt    (default: en)
@@ -46,6 +51,13 @@ fi
 
 CC=$(echo "$1" | tr '[:lower:]' '[:upper:]')          # ISO 3166-1 alpha-2
 ORG_LOGO_URL="${2:-}"
+if [[ -z "${RELEASE_CHANNEL:-}" ]]; then
+  if [[ -n "${BRANCH:-}" ]]; then RELEASE_CHANNEL=main; else RELEASE_CHANNEL=stable; fi
+fi
+case "$RELEASE_CHANNEL" in
+  stable|main) ;;
+  *) echo "ERROR: RELEASE_CHANNEL must be 'stable' or 'main'." >&2; exit 1 ;;
+esac
 BRANCH="${BRANCH:-main}"
 
 # Run privileged steps via sudo when not root (passwordless sudo, as on most
@@ -67,7 +79,8 @@ REPO_URL="${REPO_URL:-$(git -C "$DEST" config --get remote.origin.url 2>/dev/nul
 
 echo "============================================================"
 echo " This server   : $(hostname) ($(hostname -I 2>/dev/null | awk '{print $1}'))"
-echo " Repo / branch : $REPO_URL  ($BRANCH)"
+echo " Repository    : $REPO_URL"
+echo " Channel       : $RELEASE_CHANNEL$([[ "$RELEASE_CHANNEL" == main ]] && echo "  (branch $BRANCH)")"
 echo " Country       : $CC"
 echo " Install dir   : $DEST"
 echo " UI language   : ${LANGUAGE:-en}"
@@ -101,14 +114,33 @@ $SUDO ufw allow 443/tcp >/dev/null 2>&1 || true
 yes | $SUDO ufw enable  >/dev/null 2>&1 || true
 $SUDO ufw status verbose || true
 
-echo "### 3/4  repo → $DEST ($BRANCH)"
+# What to install. On the "stable" channel: the latest release, a git tag
+# named after the year and month it was made (v26.12; v26.12.1 for a fix to
+# it). On the "main" channel, or while no release has been published: the
+# branch.
+REF="$BRANCH"; REF_IS_RELEASE=0
+if [ "$RELEASE_CHANNEL" = "stable" ]; then
+  LATEST=$($SUDO git ls-remote --tags "$REPO_URL" 'refs/tags/v*' 2>/dev/null \
+    | awk '{print $2}' | sed -e 's#^refs/tags/##' -e 's/\^{}$//' \
+    | grep -E '^v[0-9]{2}\.(0[1-9]|1[0-2])(\.[0-9]+)?$' | sort -uV | tail -n 1 || true)
+  if [ -n "$LATEST" ]; then REF="$LATEST"; REF_IS_RELEASE=1; fi
+fi
+
+echo "### 3/4  repo → $DEST ($([ "$REF_IS_RELEASE" = 1 ] && echo "release ${REF#v}" || echo "branch $REF"))"
 $SUDO mkdir -p "$(dirname "$DEST")"
 if $SUDO test -d "$DEST/.git"; then
-  $SUDO git -C "$DEST" fetch origin "$BRANCH"
-  $SUDO git -C "$DEST" checkout -f "$BRANCH"
-  $SUDO git -C "$DEST" reset --hard "origin/$BRANCH"
+  if [ "$REF_IS_RELEASE" = 1 ]; then
+    $SUDO git -C "$DEST" fetch origin "+refs/tags/$REF:refs/tags/$REF"
+    $SUDO git -C "$DEST" checkout -f --detach "refs/tags/$REF"
+  else
+    $SUDO git -C "$DEST" fetch origin "$BRANCH"
+    $SUDO git -C "$DEST" checkout -f "$BRANCH"
+    $SUDO git -C "$DEST" reset --hard "origin/$BRANCH"
+  fi
 else
-  $SUDO git clone --depth 1 --branch "$BRANCH" "$REPO_URL" "$DEST"
+  # --branch takes a tag as well as a branch; a tag leaves the checkout on
+  # that release, which is where update.sh expects to find it.
+  $SUDO git -c advice.detachedHead=false clone --depth 1 --branch "$REF" "$REPO_URL" "$DEST"
 fi
 
 if ! $SUDO test -f "$DEST/deploy.sh"; then
@@ -122,7 +154,7 @@ $SUDO chmod +x deploy.sh
 # deploy.sh reads COUNTRY / PROJECT_DIR / LANGUAGE / ORG_LOGO_URL / DOMAIN
 # from the env. Run as root so docker works without a docker-group re-login;
 # -E carries the exported vars into root's environment.
-export COUNTRY="$CC" PROJECT_DIR="$DEST"
+export COUNTRY="$CC" PROJECT_DIR="$DEST" RELEASE_CHANNEL
 [ -n "${LANGUAGE:-}" ]     && export LANGUAGE
 [ -n "${DOMAIN:-}" ]       && export DOMAIN
 [ -n "$ORG_LOGO_URL" ]     && export ORG_LOGO_URL

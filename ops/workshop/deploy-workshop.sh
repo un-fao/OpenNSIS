@@ -71,6 +71,9 @@ if [[ ! -f "$PROJECT_DIR/.env" ]]; then
   sed -i "s|^POSTGRES_GLOSIS_PASSWORD=__GENERATE_ME__|POSTGRES_GLOSIS_PASSWORD=$(rand 32)|"   "$PROJECT_DIR/.env"
   sed -i "s|^SECRET_KEY=__GENERATE_ME__|SECRET_KEY=$(rand 48)|"                               "$PROJECT_DIR/.env"
   sed -i "s|^WEB_MAPPING_API_KEY=__GENERATE_ME__|WEB_MAPPING_API_KEY=$(rand 43)|"             "$PROJECT_DIR/.env"
+  # Workshop instances are the staging ground: they follow the development
+  # branch, not the releases.
+  sed -i "s|^RELEASE_CHANNEL=.*|RELEASE_CHANNEL=main|" "$PROJECT_DIR/.env"
   chmod 600 "$PROJECT_DIR/.env"
   echo ".env generated (chmod 600)."
 fi

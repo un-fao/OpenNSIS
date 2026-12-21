@@ -415,6 +415,8 @@
   "a.pm.profilesLabel": "soil profiles",
   "a.pm.rastersLabel": "rasters",
   "a.sw.updateAvailable": "Update available — {n} new commit(s).",
+  "a.sw.releaseAvailable": "Update available: version {v}.",
+  "a.sw.aheadOfRelease": "Nothing to apply: this install is ahead of the latest release ({v}).",
   "a.sw.upToDate": "Up to date ({v}).",
   "a.sw.newerAvailable": "A newer version is available",
   "a.sw.applyRun": "To apply it, run on the server:",

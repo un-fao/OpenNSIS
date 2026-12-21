@@ -13,8 +13,20 @@ ORG_LOGO_URL="${ORG_LOGO_URL:-https://tse4.mm.bing.net/th/id/OIP.hV37F63PxOkqMwT
 cd "$PROJECT_DIR"
 
 # Version stamp for the Administration → Software & updates panel (compose
-# passes ${GIT_SHA} into sis-api). Harmless if not a git checkout.
+# passes ${GIT_SHA} and ${SIS_VERSION} into sis-api). Harmless if not a git
+# checkout. SIS_VERSION is the release the code sits on ("26.12"), or the
+# release it is some commits past ("26.12+14"); empty when no release can be
+# seen from this checkout. Same rule as update.sh.
 export GIT_SHA="$(git -C "$PROJECT_DIR" rev-parse --short HEAD 2>/dev/null || echo unknown)"
+sis_version() {
+  local re='^v[0-9]{2}\.(0[1-9]|1[0-2])(\.[0-9]+)?$' t d rest n
+  t=$(git -C "$PROJECT_DIR" tag --points-at HEAD 2>/dev/null | grep -E "$re" | sort -V | tail -n 1 || true)
+  if [[ -n "$t" ]]; then echo "${t#v}"; return 0; fi
+  d=$(git -C "$PROJECT_DIR" describe --tags --long --match 'v[0-9][0-9].[0-9][0-9]*' 2>/dev/null) || return 0
+  rest=${d%-g*}; n=${rest##*-}; t=${rest%-*}
+  if [[ "$t" =~ $re && "$n" =~ ^[0-9]+$ && "$n" -gt 0 ]]; then echo "${t#v}+$n"; fi
+}
+export SIS_VERSION="$(sis_version)"
 
 ####################
 # Bootstrap .env   #
@@ -43,6 +55,21 @@ if [[ ! -f "$PROJECT_DIR/.env" ]]; then
 
   chmod 600 "$PROJECT_DIR/.env"
   echo ".env generated with random secrets (chmod 600)."
+fi
+
+# What update.sh follows: the latest release ("stable", the default written
+# by .env.example) or the development branch ("main"). An explicit
+# `export RELEASE_CHANNEL=main` before running deploy.sh is persisted.
+if [[ -n "${RELEASE_CHANNEL:-}" ]]; then
+  case "$RELEASE_CHANNEL" in
+    stable|main) ;;
+    *) echo "ERROR: RELEASE_CHANNEL must be 'stable' or 'main'." >&2; exit 1 ;;
+  esac
+  if grep -q '^RELEASE_CHANNEL=' "$PROJECT_DIR/.env"; then
+    sed -i "s|^RELEASE_CHANNEL=.*|RELEASE_CHANNEL=$RELEASE_CHANNEL|" "$PROJECT_DIR/.env"
+  else
+    printf '\nRELEASE_CHANNEL=%s\n' "$RELEASE_CHANNEL" >> "$PROJECT_DIR/.env"
+  fi
 fi
 
 # Optional automatic HTTPS: `export DOMAIN=soil.example.org` before running

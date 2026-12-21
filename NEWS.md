@@ -7,6 +7,30 @@ the change landed on `main`.
 
 ## December 2026
 
+### 2026-12-21 — Version numbers and releases
+OpenNSIS now has version numbers. A release is named after the year and
+month it was made, **26.12** for December 2026, and a fix to a release adds a
+third number, **26.12.1**. The administration panel shows the installed
+version under *Administration → Software update*, and **Check for updates**
+now answers with the number of the newer release.
+
+For the administrator of a national server, `./update.sh` changes in three
+ways:
+- it moves the server to the **latest release** and no longer to whatever is
+  on the development branch that day. The server only ever moves forward,
+  from one release to a newer one;
+- before applying changes to the database it **saves a copy of it** in the
+  `backups/` folder of the installation (the three most recent are kept).
+  This is a safety net for the update and does not replace the routine
+  backup kept away from the server;
+- a new installation starts from the latest release.
+
+A server keeps following the development branch only if its `.env` says
+`RELEASE_CHANNEL=main`, which is meant for demonstration and test servers.
+An update always runs the script as it was before the update, so the new
+behaviour starts with the second `./update.sh` after this change. See
+*Versions and releases* in the README.
+
 ### 2026-12-17 — Profile report on the public map
 The data panel of the map, docked on the right, now has a **Report** button
 beside the profile code. It opens the soil profile report of the *Database*

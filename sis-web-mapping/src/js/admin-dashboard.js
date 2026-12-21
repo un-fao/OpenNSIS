@@ -2824,10 +2824,19 @@ class AdminDashboard {
     if (!el) return;
     try {
       const v = await api.getSoftwareVersion();
-      el.textContent = v.sha || t('a.unknown');
+      el.textContent = this.softwareVersionLabel(v.version, v.sha);
     } catch (e) {
       el.textContent = t('a.unknown');
     }
+  }
+
+  // "26.12" on a release, "26.12+14 (abc1234)" some commits past one, the
+  // commit alone while no release exists.
+  softwareVersionLabel(version, sha) {
+    const known = sha && sha !== 'unknown';
+    if (version && /^\d{2}\.\d{2}(\.\d+)?$/.test(version)) return version;
+    if (version) return known ? `${version} (${sha})` : version;
+    return known ? sha : t('a.unknown');
   }
 
   async checkForUpdates() {
@@ -2842,14 +2851,17 @@ class AdminDashboard {
     try {
       const r = await api.checkForUpdates();
       const cur = document.getElementById('sw-current');
-      if (cur && r.current) cur.textContent = r.current;
+      const curLabel = this.softwareVersionLabel(r.current_version, r.current);
+      if (cur && r.current) cur.textContent = curLabel;
 
       if (r.error) {
         status.textContent = r.error;
         status.style.color = '#b8860b';
       } else if (r.available) {
         const n = r.new_commits || 0;
-        status.textContent = t('a.sw.updateAvailable', {n});
+        status.textContent = r.latest_version
+          ? t('a.sw.releaseAvailable', {v: r.latest_version})
+          : t('a.sw.updateAvailable', {n});
         status.style.color = '#c0392b';
         const list = (r.commits || []).map(c => {
           const d = c.date ? ` <span style="color:var(--color-text-muted);">(${this.escapeHtml(c.date.slice(0, 10))})</span>` : '';
@@ -2858,7 +2870,7 @@ class AdminDashboard {
         result.innerHTML = `
           <div style="border:1px solid #e0c36b;background:#fff8e1;color:#4a3c08;border-radius:6px;padding:var(--sp-3);">
             <p style="margin:0 0 var(--sp-2);">${t('a.sw.newerAvailable')}
-              (<code>${this.escapeHtml(r.current)}</code> → <code>${this.escapeHtml(r.latest || '')}</code>).
+              (<code>${this.escapeHtml(curLabel)}</code> → <code>${this.escapeHtml(r.latest_version || r.latest || '')}</code>).
               ${t('a.sw.applyRun')}</p>
             <pre style="margin:0 0 var(--sp-3);background:#f3f3f3;padding:8px;border-radius:4px;">cd &lt;install dir&gt; &amp;&amp; ./update.sh</pre>
             <details>
@@ -2869,8 +2881,11 @@ class AdminDashboard {
               ${t('a.sw.checkOnly')}</p>
           </div>`;
         result.style.display = 'block';
+      } else if (r.ahead_of_release && r.latest_version) {
+        status.textContent = t('a.sw.aheadOfRelease', {v: r.latest_version});
+        status.style.color = '#2a7';
       } else {
-        status.textContent = t('a.sw.upToDate', {v: r.current || ''});
+        status.textContent = t('a.sw.upToDate', {v: curLabel});
         status.style.color = '#2a7';
       }
     } catch (e) {

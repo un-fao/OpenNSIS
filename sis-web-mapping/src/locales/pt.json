@@ -415,6 +415,8 @@
   "a.pm.profilesLabel": "perfis de solo",
   "a.pm.rastersLabel": "rasters",
   "a.sw.updateAvailable": "Atualização disponível: {n} commit(s) novos.",
+  "a.sw.releaseAvailable": "Atualização disponível: versão {v}.",
+  "a.sw.aheadOfRelease": "Nada a aplicar: esta instalação está à frente da última versão publicada ({v}).",
   "a.sw.upToDate": "Atualizado ({v}).",
   "a.sw.newerAvailable": "Está disponível uma versão mais recente",
   "a.sw.applyRun": "Para a aplicar, execute no servidor:",

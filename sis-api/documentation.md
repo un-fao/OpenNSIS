@@ -516,8 +516,14 @@ default, like the other pages).
 
 | Method | Path                      | Auth      | Description                                        |
 | ------ | ------------------------- | --------- | --------------------------------------------------- |
-| GET    | `/api/admin/version`      | JWT-admin | The running build's version stamp (no network)      |
-| GET    | `/api/admin/update-check` | JWT-admin | Compare the running build against the repo branch on GitHub (read-only) |
+| GET    | `/api/admin/version`      | JWT-admin | The running build's version stamp (no network): `version` (`26.12` on a release, `26.12+14` fourteen commits past one, null when no release is known), `sha`, `is_release`, `channel` |
+| GET    | `/api/admin/update-check` | JWT-admin | Compare the running build against what its channel follows on GitHub (read-only): the latest release (`latest_version`) on `stable`, the branch on `main` |
+
+A release is a git tag named after the year and month it was made (`v26.12`;
+`v26.12.1` for a fix to it). The channel is the `RELEASE_CHANNEL` of the
+install (`stable` by default). On `stable`, `available` is true when a newer
+release exists that the install can move to, and `ahead_of_release` is true
+when the install is past the latest release and has nothing to apply.
 
 ### GloSIS Federation
 

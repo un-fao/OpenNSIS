@@ -415,6 +415,8 @@
   "a.pm.profilesLabel": "土壤剖面",
   "a.pm.rastersLabel": "栅格",
   "a.sw.updateAvailable": "有可用更新——新提交 {n} 个。",
+  "a.sw.releaseAvailable": "有可用更新：版本 {v}。",
+  "a.sw.aheadOfRelease": "无需更新：此安装比最新发布的版本（{v}）更新。",
   "a.sw.upToDate": "已是最新（{v}）。",
   "a.sw.newerAvailable": "有更新的版本可用",
   "a.sw.applyRun": "要应用更新，请在服务器上执行：",

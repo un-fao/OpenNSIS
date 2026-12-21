@@ -415,6 +415,8 @@
   "a.pm.profilesLabel": "قطاعات تربة",
   "a.pm.rastersLabel": "خرائط شبكية",
   "a.sw.updateAvailable": "يتوفر تحديث — عدد الإيداعات الجديدة: {n}.",
+  "a.sw.releaseAvailable": "يتوفر تحديث: الإصدار {v}.",
+  "a.sw.aheadOfRelease": "لا يوجد ما يُطبَّق: هذا التثبيت أحدث من آخر إصدار منشور ({v}).",
   "a.sw.upToDate": "النظام محدَّث ({v}).",
   "a.sw.newerAvailable": "يتوفر إصدار أحدث",
   "a.sw.applyRun": "لتطبيقه، نفّذ على الخادم:",

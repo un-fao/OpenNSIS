@@ -56,8 +56,12 @@ services:
       PYCSW_URL: http://sis-metadata:8000
       MAPSERVER_WMS_URL: http://localhost/mapserver
       # Version stamp for the Administration → Software & updates panel.
-      # deploy.sh / update.sh export GIT_SHA before bringing sis-api up.
+      # deploy.sh / update.sh export GIT_SHA and SIS_VERSION (the release,
+      # e.g. 26.12) before bringing sis-api up. RELEASE_CHANNEL (.env) says
+      # what the install follows: the latest release, or the main branch.
       GIT_SHA: ${GIT_SHA:-unknown}
+      SIS_VERSION: ${SIS_VERSION:-}
+      RELEASE_CHANNEL: ${RELEASE_CHANNEL:-stable}
     volumes:
       # Raster registry / DST engine needs to read & write TIFFs that
       # MapServer also serves. Read-write so DST runs can drop outputs.

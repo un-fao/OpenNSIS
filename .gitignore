@@ -3,6 +3,9 @@
 # Per-deployment secrets — never commit. Use .env.example as a template.
 .env
 
+# Database copies that update.sh saves before applying migrations
+/backups/
+
 # Working notes, not for the public repo
 PRODUCTION-PLAN.md
 RASTER-AND-DST-PLAN.md

@@ -22,7 +22,12 @@ set -euo pipefail
 # Env:
 #   REPO_URL   git URL to clone (default: this repo's origin). For a PRIVATE
 #              repo embed a token: REPO_URL='https://<PAT>@github.com/un-fao/OpenNSIS.git'
-#   BRANCH     branch to check out (default: main)
+#   RELEASE_CHANNEL  stable (default): install the latest release, and
+#              ./update.sh later moves from release to release.
+#              main: install the development branch and follow it commit by
+#              commit (demonstration and test servers).
+#   BRANCH     branch to check out on the main channel (default: main).
+#              Giving BRANCH alone selects the main channel.
 #   DEST       server install dir (default: /opt/sis)
 #   SSH_PORT   ssh port (default: parsed from user@host:port, else 22)
 #
@@ -51,6 +56,13 @@ HOST_ONLY="${SSH_TARGET#*@}"         # host alone, for the browser URL (web is :
 
 CC=$(echo "$2" | tr '[:lower:]' '[:upper:]')          # ISO 3166-1 alpha-2
 ORG_LOGO_URL="${3:-}"
+if [[ -z "${RELEASE_CHANNEL:-}" ]]; then
+  if [[ -n "${BRANCH:-}" ]]; then RELEASE_CHANNEL=main; else RELEASE_CHANNEL=stable; fi
+fi
+case "$RELEASE_CHANNEL" in
+  stable|main) ;;
+  *) echo "ERROR: RELEASE_CHANNEL must be 'stable' or 'main'." >&2; exit 1 ;;
+esac
 BRANCH="${BRANCH:-main}"
 DEST="${DEST:-/opt/sis}"
 REPO_URL="${REPO_URL:-$(git -C "$(dirname "${BASH_SOURCE[0]}")/../.." config --get remote.origin.url 2>/dev/null || echo '')}"
@@ -62,7 +74,8 @@ fi
 
 echo "============================================================"
 echo " Target server : $SSH_TARGET   (ssh port $SSH_PORT)"
-echo " Repo / branch : $REPO_URL  ($BRANCH)"
+echo " Repository    : $REPO_URL"
+echo " Channel       : $RELEASE_CHANNEL$([[ "$RELEASE_CHANNEL" == main ]] && echo "  (branch $BRANCH)")"
 echo " Country       : $CC   →   http://$HOST_ONLY/  (nginx :80)"
 echo " Install dir   : $DEST"
 echo "============================================================"
@@ -72,7 +85,7 @@ sleep 5
 # All on-server work over a single SSH session. The remote reads the vars from
 # the env we set on the ssh command line.
 ssh -p "$SSH_PORT" -o StrictHostKeyChecking=accept-new "$SSH_TARGET" \
-  "CC='$CC' ORG_LOGO_URL='$ORG_LOGO_URL' REPO_URL='$REPO_URL' BRANCH='$BRANCH' DEST='$DEST' SSH_PORT='$SSH_PORT' bash -s" <<'REMOTE'
+  "CC='$CC' ORG_LOGO_URL='$ORG_LOGO_URL' REPO_URL='$REPO_URL' BRANCH='$BRANCH' RELEASE_CHANNEL='$RELEASE_CHANNEL' DEST='$DEST' SSH_PORT='$SSH_PORT' bash -s" <<'REMOTE'
 set -euo pipefail
 
 # Run privileged steps via sudo when the SSH user isn't root.
@@ -98,14 +111,33 @@ $SUDO ufw allow 443/tcp          >/dev/null 2>&1 || true
 yes | $SUDO ufw enable           >/dev/null 2>&1 || true
 $SUDO ufw status verbose || true
 
-echo "### 3/4  clone repo → $DEST ($BRANCH)"
+# What to install. On the "stable" channel: the latest release, a git tag
+# named after the year and month it was made (v26.12; v26.12.1 for a fix to
+# it). On the "main" channel, or while no release has been published: the
+# branch.
+REF="$BRANCH"; REF_IS_RELEASE=0
+if [ "$RELEASE_CHANNEL" = "stable" ]; then
+  LATEST=$($SUDO git ls-remote --tags "$REPO_URL" 'refs/tags/v*' 2>/dev/null \
+    | awk '{print $2}' | sed -e 's#^refs/tags/##' -e 's/\^{}$//' \
+    | grep -E '^v[0-9]{2}\.(0[1-9]|1[0-2])(\.[0-9]+)?$' | sort -uV | tail -n 1 || true)
+  if [ -n "$LATEST" ]; then REF="$LATEST"; REF_IS_RELEASE=1; fi
+fi
+
+echo "### 3/4  clone repo → $DEST ($([ "$REF_IS_RELEASE" = 1 ] && echo "release ${REF#v}" || echo "branch $REF"))"
 $SUDO mkdir -p "$(dirname "$DEST")"
 if $SUDO test -d "$DEST/.git"; then
-  $SUDO git -C "$DEST" fetch --depth 1 origin "$BRANCH"
-  $SUDO git -C "$DEST" checkout -f "$BRANCH"
-  $SUDO git -C "$DEST" reset --hard "origin/$BRANCH"
+  if [ "$REF_IS_RELEASE" = 1 ]; then
+    $SUDO git -C "$DEST" fetch --depth 1 origin "+refs/tags/$REF:refs/tags/$REF"
+    $SUDO git -C "$DEST" checkout -f --detach "refs/tags/$REF"
+  else
+    $SUDO git -C "$DEST" fetch --depth 1 origin "$BRANCH"
+    $SUDO git -C "$DEST" checkout -f "$BRANCH"
+    $SUDO git -C "$DEST" reset --hard "origin/$BRANCH"
+  fi
 else
-  $SUDO git clone --depth 1 --branch "$BRANCH" "$REPO_URL" "$DEST"
+  # --branch takes a tag as well as a branch; a tag leaves the checkout on
+  # that release, which is where update.sh expects to find it.
+  $SUDO git -c advice.detachedHead=false clone --depth 1 --branch "$REF" "$REPO_URL" "$DEST"
 fi
 
 if ! $SUDO test -f "$DEST/deploy.sh"; then
@@ -119,7 +151,7 @@ $SUDO chmod +x deploy.sh
 # deploy.sh reads COUNTRY / PROJECT_DIR / ORG_LOGO_URL from the env (defaults
 # baked in for local dev). Run it as root so docker works without a docker-group
 # re-login; -E carries the exported vars into root's environment.
-export COUNTRY="$CC" PROJECT_DIR="$DEST"
+export COUNTRY="$CC" PROJECT_DIR="$DEST" RELEASE_CHANNEL
 [ -n "$ORG_LOGO_URL" ] && export ORG_LOGO_URL
 if [ -n "$SUDO" ]; then
   $SUDO -E ./deploy.sh

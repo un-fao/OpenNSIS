@@ -18,8 +18,14 @@ SSHes in, installs Docker + Compose, opens the firewall (22/80/443), clones the
 repo to `/opt/sis`, and runs `deploy.sh` with `COUNTRY=NP`. The admin password
 is printed at the end — save it.
 
-Optional 3rd arg: a logo URL (`ORG_LOGO_URL`). Env knobs: `REPO_URL`, `BRANCH`,
-`DEST` (install dir, default `/opt/sis`).
+Optional 3rd arg: a logo URL (`ORG_LOGO_URL`). Env knobs: `REPO_URL`,
+`RELEASE_CHANNEL`, `BRANCH`, `DEST` (install dir, default `/opt/sis`).
+
+What gets installed is the **latest release** (`RELEASE_CHANNEL=stable`, the
+default), and `./update.sh` later moves the server from release to release.
+`RELEASE_CHANNEL=main` installs the development branch instead and follows it
+commit by commit; that is for demonstration and test servers. See *Versions
+and releases* in the main README.
 
 ## One command (on the server itself)
 
@@ -35,7 +41,8 @@ sudo ops/single/host-install.sh ID
 ```
 
 Same sequence (Docker + Compose, firewall, clone to `/opt/sis`, `deploy.sh`)
-and the same knobs (`REPO_URL`, `BRANCH`, `DEST`, 2nd arg = logo URL), plus:
+and the same knobs (`REPO_URL`, `RELEASE_CHANNEL`, `BRANCH`, `DEST`, 2nd arg =
+logo URL), plus:
 
 - `LANGUAGE=pt` — default UI language for the instance.
 - `DOMAIN=sis.example.org` — automatic HTTPS via the Caddy front (point the

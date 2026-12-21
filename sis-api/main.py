@@ -429,43 +429,88 @@ async def create_user(
                 raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="User already exists")
 
 # ==================== Software version / update awareness ====================
-# Read-only: report the running build's git SHA (stamped at deploy via the
-# GIT_SHA env) and compare it against the repo's branch on GitHub. This NEVER
-# performs an update — applying one is the deliberate host command ./update.sh.
-# The only outbound call is an unauthenticated, read-only GitHub compare.
+# Read-only: report the running build's version (stamped at deploy via the
+# SIS_VERSION and GIT_SHA env) and compare it against what the install
+# follows on GitHub: the latest release on the "stable" channel, the
+# development branch on the "main" channel. This NEVER performs an update;
+# applying one is the deliberate host command ./update.sh. The only outbound
+# calls are unauthenticated, read-only GitHub requests.
+#
+# A release is a git tag named after the year and month it was made, vYY.MM
+# (v26.12 = December 2026); a fix to a release adds a third number (v26.12.1).
 
 UPDATE_REPO = os.getenv("UPDATE_REPO", "un-fao/OpenNSIS")
 UPDATE_BRANCH = os.getenv("UPDATE_BRANCH", "main")
+RELEASE_TAG_RE = re.compile(r"^v(\d{2})\.(0[1-9]|1[0-2])(?:\.(\d+))?$")
+
+
+def _release_channel() -> str:
+    c = (os.getenv("RELEASE_CHANNEL") or "stable").strip().lower()
+    return c if c in ("stable", "main") else "stable"
+
+
+def _release_key(tag: str):
+    """Sort key of a release tag (v26.12 < v26.12.1 < v27.02); None if the
+    name is not a release."""
+    m = RELEASE_TAG_RE.match(tag or "")
+    return (int(m.group(1)), int(m.group(2)), int(m.group(3) or 0)) if m else None
+
+
+def _software_version() -> dict:
+    """What is installed: `version` is "26.12" on a release, "26.12+14"
+    fourteen commits after one, None when the build knows of no release."""
+    sha = (os.getenv("GIT_SHA", "unknown") or "unknown").strip()
+    version = (os.getenv("SIS_VERSION") or "").strip() or None
+    return {"sha": sha, "version": version,
+            "is_release": bool(version and _release_key("v" + version)),
+            "channel": _release_channel(),
+            "repo": UPDATE_REPO, "branch": UPDATE_BRANCH}
+
+
+def _github_json(path: str):
+    import urllib.request, json
+    req = urllib.request.Request(
+        f"https://api.github.com/repos/{UPDATE_REPO}/{path}",
+        headers={"Accept": "application/vnd.github+json",
+                 "User-Agent": "sis-update-check"})
+    with urllib.request.urlopen(req, timeout=10) as r:
+        return json.load(r)
 
 
 @app.get("/api/admin/version")
 async def get_software_version(current_user: dict = Depends(get_current_admin_user)):
     """The running build's version stamp (no network)."""
-    return {"sha": os.getenv("GIT_SHA", "unknown"),
-            "repo": UPDATE_REPO, "branch": UPDATE_BRANCH}
+    return _software_version()
 
 
 @app.get("/api/admin/update-check")
 async def check_for_updates(current_user: dict = Depends(get_current_admin_user)):
-    """Compare the running build against the repo branch on GitHub (read-only).
-    Returns how many newer commits exist and the command to apply them; it does
-    not (and cannot) update anything itself."""
-    import urllib.request, urllib.error, json
-    sha = (os.getenv("GIT_SHA", "unknown") or "unknown").strip()
-    out = {"current": sha, "repo": UPDATE_REPO, "branch": UPDATE_BRANCH,
+    """Compare the running build against the latest release (channel "stable")
+    or the development branch (channel "main") on GitHub, read-only. Says
+    whether something newer exists and the command to apply it; it does not
+    (and cannot) update anything itself."""
+    import urllib.error
+    v = _software_version()
+    sha = v["sha"]
+    out = {"current": sha, "current_version": v["version"], "channel": v["channel"],
+           "repo": UPDATE_REPO, "branch": UPDATE_BRANCH,
            "command": "./update.sh", "available": None}
     if sha in ("", "unknown"):
         out["error"] = ("This build carries no version stamp (GIT_SHA). Updates can "
                         "still be applied on the host with ./update.sh.")
         return out
-    url = f"https://api.github.com/repos/{UPDATE_REPO}/compare/{sha}...{UPDATE_BRANCH}"
-    req = urllib.request.Request(url, headers={
-        "Accept": "application/vnd.github+json",
-        "User-Agent": "sis-update-check",
-    })
     try:
-        with urllib.request.urlopen(req, timeout=10) as r:
-            data = json.load(r)
+        target, latest_tag = UPDATE_BRANCH, None
+        if v["channel"] == "stable":
+            tags = [t.get("name") for t in _github_json("tags?per_page=100")]
+            releases = sorted((t for t in tags if _release_key(t)), key=_release_key)
+            if releases:
+                latest_tag = releases[-1]
+                target = latest_tag
+                out["latest_version"] = latest_tag[1:]
+                out["release_url"] = f"https://github.com/{UPDATE_REPO}/releases/tag/{latest_tag}"
+            # No release published yet: update.sh follows the branch, so does this.
+        data = _github_json(f"compare/{sha}...{target}")
     except urllib.error.HTTPError as e:
         out["error"] = ("Version not found on the remote (is this commit pushed?)."
                         if e.code == 404 else f"GitHub returned HTTP {e.code}.")
@@ -473,19 +518,32 @@ async def check_for_updates(current_user: dict = Depends(get_current_admin_user)
     except Exception as e:
         out["error"] = f"Could not reach GitHub: {e}"
         return out
-    # base=local, head=branch → ahead_by = commits the branch has that we don't.
+    # base=local, head=target → ahead_by = commits the target has that we don't.
+    status_ = data.get("status")                   # identical|ahead|behind|diverged
     new_commits = int(data.get("ahead_by") or 0)
+    if latest_tag:
+        # Same rule as update.sh: an install on a release moves to any newer
+        # release (also from a fix line, which shows as "diverged"); an install
+        # that is not on a release moves only to a release ahead of it.
+        if v["is_release"]:
+            available = _release_key(latest_tag) > _release_key("v" + v["version"])
+        else:
+            available = status_ == "ahead"
+        out["ahead_of_release"] = (not available) and status_ in ("behind", "diverged")
+    else:
+        available = new_commits > 0
     commits = []
-    for c in (data.get("commits") or [])[-25:]:
-        commits.append({
-            "sha": (c.get("sha") or "")[:7],
-            "message": (c.get("commit", {}).get("message") or "").splitlines()[0],
-            "date": (c.get("commit", {}).get("committer", {}) or {}).get("date"),
-        })
+    if available:
+        for c in (data.get("commits") or [])[-25:]:
+            commits.append({
+                "sha": (c.get("sha") or "")[:7],
+                "message": (c.get("commit", {}).get("message") or "").splitlines()[0],
+                "date": (c.get("commit", {}).get("committer", {}) or {}).get("date"),
+            })
     out.update({
-        "available": new_commits > 0,
-        "new_commits": new_commits,
-        "status": data.get("status"),              # identical|ahead|behind|diverged
+        "available": available,
+        "new_commits": new_commits if available else 0,
+        "status": status_,
         "latest": (commits[-1]["sha"] if commits else sha),
     })
     out["commits"] = list(reversed(commits))       # newest first for display
