@@ -9,6 +9,7 @@ clearance before it is published.
 |---|---|
 | `26.12/index.html` | the release note of version 26.12 (text and layout) |
 | `26.12/img/` | its figures |
+| `26.12/OpenNSIS-26.12-release-note.pdf`, `.html` | the same note as a PDF and as one HTML file, for download |
 | `release-note.css` | the stylesheet shared by all release notes, for screen and PDF |
 | `build.py` | makes the PDF and a single-file HTML from a release note |
 
@@ -23,6 +24,23 @@ in the table of contents) and `OpenNSIS-26.12-release-note.html` (one file,
 stylesheet and pictures inside it) into `26.12/build/`, which git ignores.
 `--out DIR` writes them elsewhere. It needs Google Chrome or Chromium and
 `pdftotext` (poppler-utils).
+
+## Putting the files online for download
+
+The project pages (`https://un-fao.github.io/OpenNSIS/`) serve this folder, so
+a release note can be read at
+`https://un-fao.github.io/OpenNSIS/release-notes/26.12/` as soon as it is
+pushed. To offer the PDF and the single HTML file for download, copy the two
+files from `26.12/build/` next to `index.html` and commit them:
+
+```bash
+cp docs/release-notes/26.12/build/OpenNSIS-26.12-release-note.* docs/release-notes/26.12/
+```
+
+They are then at
+`https://un-fao.github.io/OpenNSIS/release-notes/26.12/OpenNSIS-26.12-release-note.pdf`
+and `…/OpenNSIS-26.12-release-note.html`. Copy them again whenever the note
+changes, so that the downloads match the page.
 
 ## Writing the note of the next release
 
